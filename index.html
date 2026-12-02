@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KP 비트겟 포지션·파동 관제</title>
+  <style>
+    :root {
+      --bg: #0b0e14; --card: #151a23; --card-2: #1b222e; --border: #252f3f;
+      --text: #f1f5f9; --muted: #94a3b8; --cyan: #22d3ee; --green: #10b981;
+      --red: #f43f5e; --gold: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45; padding: 14px;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
+    .title-area h1 { font-size: 1.15rem; font-weight: 800; }
+    .title-area .sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .live-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.35);
+      color: var(--green); font-size: 0.76rem; font-weight: 700; padding: 5px 11px; border-radius: 999px; cursor: pointer;
+    }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 760px) { .grid { grid-template-columns: 1fr 1fr; } .span-2 { grid-column: span 2; } }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; }
+    .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .card-title { font-size: 0.92rem; font-weight: 700; }
+    .badge { font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 8px; background: var(--card-2); color: var(--cyan); border: 1px solid var(--border); }
+    .price-big { font-size: 1.75rem; font-weight: 800; }
+    .price-sub { font-size: 0.88rem; color: var(--muted); margin-top: 2px; }
+    .up { color: var(--green); } .down { color: var(--red); }
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 12px; }
+    .stat-box { background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .stat-label { font-size: 0.72rem; color: var(--muted); }
+    .stat-val { font-size: 1.02rem; font-weight: 800; margin-top: 2px; }
+    .stat-sub { font-size: 0.74rem; color: var(--muted); margin-top: 1px; }
+    .form-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+    .field label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 4px; }
+    .field input {
+      width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      padding: 8px 10px; border-radius: 10px; font-size: 0.9rem; font-weight: 700; outline: none;
+    }
+    canvas { width: 100%; height: 220px; display: block; border-radius: 10px; background: #0d1118; }
+    .wave-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .wave-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 10px; border-radius: 10px; background: var(--card-2); border: 1px solid var(--border); font-size: 0.82rem;
+    }
+    .wave-item.active { border-color: var(--cyan); background: rgba(34, 211, 238, 0.08); }
+    .wave-name { font-weight: 700; } .wave-desc { font-size: 0.72rem; color: var(--muted); }
+    .wave-price { text-align: right; font-weight: 800; }
+    .sim-box { margin-top: 10px; background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .chip-btn { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 8px; font-size: 0.76rem; font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title-area">
+        <h1>KP 비트겟 포지션·파동 관제</h1>
+        <div class="sub" id="rate-info">적용 환율: ₩1,326 / $1</div>
+      </div>
+      <button class="live-pill" onclick="fetchLive()"><span id="live-status">실시간 갱신</span></button>
+    </header>
+    <div class="grid">
+      <section class="card">
+        <div class="card-head"><span class="card-title">비트코인 선물 (BTCUSDT)</span><span class="badge" id="chg-badge">0.00%</span></div>
+        <div class="price-big" id="btc-krw">₩0</div>
+        <div class="price-sub" id="btc-usd">$0.00</div>
+        <div class="stats-grid">
+          <div class="stat-box"><div class="stat-label">현재 평가 손익</div><div class="stat-val" id="pnl-krw">₩0</div><div class="stat-sub" id="pnl-usd">$0</div></div>
+          <div class="stat-box"><div class="stat-label">반만 팔면 돌아오는 현금</div><div class="stat-val" id="half-cash">₩0</div><div class="stat-sub" id="full-cash">전량 정리: ₩0</div></div>
+          <div class="stat-box"><div class="stat-label">내 투입 증거금 (10x)</div><div class="stat-val" id="margin-krw">₩0</div><div class="stat-sub" id="margin-usd">$0</div></div>
+          <div class="stat-box"><div class="stat-label">예상 강제 청산가</div><div class="stat-val down" id="liq-usd">$0</div><div class="stat-sub" id="liq-gap">여유: 0%</div></div>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card-head"><span class="card-title">내 포지션 & 목표가 계산기</span><span class="badge">자동 저장</span></div>
+        <div class="form-row">
+          <div class="field"><label>보유 수량 (BTC)</label><input type="number" step="0.0001" id="in-qty" /></div>
+          <div class="field"><label>진입 평단 ($)</label><input type="number" step="0.1" id="in-entry" /></div>
+          <div class="field"><label>배율 (x)</label><input type="number" step="1" id="in-lev" /></div>
+          <div class="field"><label>남은 총알 (가용 USDT)</label><input type="number" step="1" id="in-res" /></div>
+        </div>
+        <div class="sim-box">
+          <div class="field"><label>목표가 시뮬레이션 ($)</label><input type="number" step="100" id="in-target" value="67000" /></div>
+          <div class="btn-row">
+            <button class="chip-btn" onclick="setTarget(60493.6)">본전($60.5K)</button>
+            <button class="chip-btn" onclick="setTarget(63700)">3파 1:1($63.7K)</button>
+            <button class="chip-btn" onclick="setTarget(67400)">KP 67.4K</button>
+            <button class="chip-btn" onclick="setTarget(70000)">70K</button>
+          </div>
+          <div style="margin-top:8px; font-size:0.86rem; font-weight:700;" id="sim-result">-</div>
+        </div>
+      </section>
+      <section class="card span-2">
+        <div class="card-head"><span class="card-title">비트겟 3분봉 (3m) & KP 파동선</span><span class="badge up">● LIVE · 4초 갱신</span></div>
+        <canvas id="chart" width="900" height="260"></canvas>
+      </section>
+      <section class="card span-2">
+        <div class="card-head"><span class="card-title">KP 파동 피보나치 구간</span><span class="badge" id="wave-pos-badge">-</span></div>
+        <div class="form-row" style="margin-bottom:10px;">
+          <div class="field"><label>파동 저점 / 낙동강 ($)</label><input type="number" step="0.1" id="in-wlow" /></div>
+          <div class="field"><label>파동 고점 ($)</label><input type="number" step="0.1" id="in-whigh" /></div>
+        </div>
+        <div class="wave-list" id="wave-list"></div>
+      </section>
+    </div>
+  </div>
+  <script>
+    const els = {
+      qty: document.getElementById("in-qty"), entry: document.getElementById("in-entry"),
+      lev: document.getElementById("in-lev"), res: document.getElementById("in-res"),
+      wlow: document.getElementById("in-wlow"), whigh: document.getElementById("in-whigh"),
+      target: document.getElementById("in-target")
+    };
+    const defs = { qty: 0.2224, entry: 60493.6, lev: 10, res: 830, wlow: 57842.5, whigh: 61486.1, target: 67000 };
+    Object.keys(els).forEach(k => {
+      const s = localStorage.getItem("kp_" + k);
+      els[k].value = s !== null ? s : defs[k];
+      els[k].addEventListener("input", () => { localStorage.setItem("kp_" + k, els[k].value); renderAll(); });
+    });
+    function setTarget(p) { els.target.value = p; localStorage.setItem("kp_target", p); renderAll(); }
+    let market = { price: 59600, high24: 61486.1, low24: 57842.5, change24: 0, usdkrw: 1326, candles: [] };
+    async function fetchLive() {
+      try {
+        const [tRes, cRes, rRes] = await Promise.all([
+          fetch("https://api.bitget.com/api/v2/mix/market/ticker?symbol=BTCUSDT&productType=USDT-FUTURES"),
+          fetch("https://api.bitget.com/api/v2/mix/market/candles?symbol=BTCUSDT&granularity=3m&limit=48&productType=USDT-FUTURES"),
+          fetch("https://open.er-api.com/v6/latest/USD")
+        ]);
+        const tj = await tRes.json();
+        if (tj.code === "00000" && tj.data?.[0]) {
+          const d = tj.data[0];
+          market.price = parseFloat(d.lastPr || d.markPrice);
+          market.high24 = parseFloat(d.high24h);
+          market.low24 = parseFloat(d.low24h);
+          market.change24 = parseFloat(d.change24h || 0) * 100;
+        }
+        const cj = await cRes.json();
+        if (cj.code === "00000" && cj.data) {
+          market.candles = cj.data.map(r => ({ t: +r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4] })).sort((a,b) => a.t - b.t);
+        }
+        const rj = await rRes.json();
+        if (rj.rates?.KRW) market.usdkrw = rj.rates.KRW;
+        document.getElementById("live-status").textContent = new Date().toTimeString().slice(0, 8) + " 갱신";
+        renderAll();
+      } catch (e) { document.getElementById("live-status").textContent = "오프라인/재시도"; }
+    }
+    const won = n => (n < 0 ? "-" : "") + "₩" + Math.round(Math.abs(n)).toLocaleString("ko-KR");
+    function renderAll() {
+      const qty = +els.qty.value || 0, entry = +els.entry.value || 0, lev = Math.max(1, +els.lev.value || 10);
+      const resUsdt = +els.res.value || 0, wLow = +els.wlow.value || 57842.5, wHigh = +els.whigh.value || 61486.1;
+      const target = +els.target.value || 67000, p = market.price, krw = market.usdkrw;
+      document.getElementById("rate-info").textContent = `적용 환율: ₩${Math.round(krw).toLocaleString()} / $1`;
+      document.getElementById("btc-krw").textContent = won(p * krw);
+      document.getElementById("btc-usd").textContent = `$${p.toLocaleString()} (24H: $${market.low24.toLocaleString()} ~ $${market.high24.toLocaleString()})`;
+      const chg = document.getElementById("chg-badge");
+      chg.textContent = (market.change24 >= 0 ? "+" : "") + market.change24.toFixed(2) + "%";
+      chg.className = "badge " + (market.change24 >= 0 ? "up" : "down");
+      const margin = (qty * entry) / lev, pnl = (p - entry) * qty, roe = margin > 0 ? (pnl / margin) * 100 : 0, total = margin + pnl;
+      const pnlEl = document.getElementById("pnl-krw");
+      pnlEl.textContent = (pnl >= 0 ? "+" : "") + won(pnl * krw);
+      pnlEl.className = "stat-val " + (pnl >= 0 ? "up" : "down");
+      document.getElementById("pnl-usd").textContent = `${pnl >= 0 ? "+" : ""}$${pnl.toFixed(2)} (${roe.toFixed(1)}%)`;
+      document.getElementById("half-cash").textContent = won((total / 2) * krw);
+      document.getElementById("full-cash").textContent = `전량 정리: ${won(total * krw)}`;
+      document.getElementById("margin-krw").textContent = won(margin * krw);
+      document.getElementById("margin-usd").textContent = `$${margin.toFixed(2)} USDT`;
+      const liq = entry * (1 - Math.max(0.01, (1 / lev) - 0.0045));
+      document.getElementById("liq-usd").textContent = `$${Math.round(liq).toLocaleString()}`;
+      document.getElementById("liq-gap").textContent = `원화 ${won(liq * krw)} · 여유 -${(((p - liq) / p) * 100).toFixed(1)}%`;
+      const simPnl = (target - entry) * qty, simTotal = margin + simPnl + resUsdt;
+      document.getElementById("sim-result").innerHTML = `도달 시 수익: <span class="${simPnl >= 0 ? 'up' : 'down'}">${won(simPnl * krw)}</span> · 총 잔고: <span style="color:var(--cyan)">${won(simTotal * krw)}</span>`;
+      const diff = wHigh - wLow;
+      const levels = [
+        { name: "3파 1.618 확장 목표", price: wLow + diff * 1.618, desc: "대세 반등 목표권", color: "var(--cyan)" },
+        { name: "3파 1:1 대칭 목표", price: wLow + diff * 1.272, desc: "단기 1차 익절권", color: "var(--cyan)" },
+        { name: "파동 고점 (0%)", price: wHigh, desc: "직전 저항 돌파선", color: "var(--text)" },
+        { name: "23.6% 눌림선", price: wHigh - diff * 0.236, desc: "강세장 1차 방어", color: "var(--green)" },
+        { name: "38.2% 반등 확인선", price: wHigh - diff * 0.382, desc: "핵심 지지선", color: "var(--green)" },
+        { name: "50.0% 중심선", price: wHigh - diff * 0.5, desc: "추세 중심선", color: "var(--gold)" },
+        { name: "61.8% 황금 눌림선", price: wHigh - diff * 0.618, desc: "깊은 눌림 반등 자리", color: "var(--gold)" },
+        { name: "레드존 (76.4~85.4%)", price: wHigh - diff * 0.786, desc: "최강 롱 타점", color: "var(--red)" },
+        { name: "낙동강 생명선 (100%)", price: wLow, desc: "이탈 시 물타기 금지", color: "var(--red)" }
+      ];
+      let ci = 0, md = Infinity;
+      levels.forEach((lv, i) => { if (Math.abs(lv.price - p) < md) { md = Math.abs(lv.price - p); ci = i; } });
+      document.getElementById("wave-pos-badge").textContent = `근접: ${levels[ci].name}`;
+      document.getElementById("wave-list").innerHTML = levels.map((lv, i) => `
+        <div class="wave-item ${i === ci ? 'active' : ''}">
+          <div><div class="wave-name" style="color:${lv.color}">${lv.name}</div><div class="wave-desc">${lv.desc}</div></div>
+          <div class="wave-price"><div>$${Math.round(lv.price).toLocaleString()}</div><div class="wave-desc">${(((lv.price - p) / p) * 100).toFixed(1)}%</div></div>
+        </div>`).join("");
+      latestArgs = { candles: market.candles, entry, wLow, wHigh, price: p };
+      drawChart(market.candles, entry, wLow, wHigh, p);
+    }
+    let latestArgs = null;
+    function drawChart(candles, entry, wLow, wHigh, livePrice) {
+      const canvas = document.getElementById("chart"), ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      if (!candles.length) return;
+      const list = candles.map(c => ({ ...c })), last = list[list.length - 1];
+      if (livePrice && last) { last.c = livePrice; last.h = Math.max(last.h, livePrice); last.l = Math.min(last.l, livePrice); }
+      let minP = Math.min(...list.map(c => c.l)), maxP = Math.max(...list.map(c => c.h));
+      const pad = Math.max(40, (maxP - minP) * 0.14); minP -= pad; maxP += pad;
+      const rp = 94, cw = W - rp, toY = v => H - 24 - ((v - minP) / (maxP - minP)) * (H - 38);
+      ctx.strokeStyle = "rgba(148,163,184,0.12)"; ctx.fillStyle = "#64748b"; ctx.font = "11px monospace";
+      [0.2, 0.5, 0.8].forEach(r => { const val = minP + (maxP - minP) * r, y = toY(val); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke(); ctx.fillText("$" + Math.round(val).toLocaleString(), cw + 8, y + 4); });
+      const sw = cw / list.length, bw = Math.max(4, sw * 0.64), pulse = 0.5 + 0.5 * Math.sin(Date.now() / 280);
+      const drawMA = (n, col) => {
+        if (list.length < n) return; ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath();
+        for (let i = n - 1; i < list.length; i++) { let s = 0; for (let j = 0; j < n; j++) s += list[i - j].c; const x = i * sw + sw / 2, y = toY(s / n); i === n - 1 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+        ctx.stroke(); ctx.lineWidth = 1;
+      };
+      drawMA(7, "rgba(245,158,11,0.75)"); drawMA(20, "rgba(34,211,238,0.65)");
+      list.forEach((c, i) => {
+        const x = i * sw + sw / 2, isUp = c.c >= c.o, col = isUp ? "#10b981" : "#f43f5e", isLast = i === list.length - 1;
+        if (isLast) { ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 6 + pulse * 10; }
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = isLast ? 2 : 1.3;
+        ctx.beginPath(); ctx.moveTo(x, toY(c.h)); ctx.lineTo(x, toY(c.l)); ctx.stroke();
+        ctx.fillRect(x - bw / 2, toY(Math.max(c.o, c.c)), bw, Math.max(2.5, toY(Math.min(c.o, c.c)) - toY(Math.max(c.o, c.c))));
+        if (isLast) { ctx.restore(); const cy = toY(c.c); ctx.fillStyle = isUp ? `rgba(16,185,129,${0.22 + pulse * 0.25})` : `rgba(244,63,94,${0.22 + pulse * 0.25})`; ctx.beginPath(); ctx.arc(x, cy, 5 + pulse * 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, cy, 2.5, 0, Math.PI * 2); ctx.fill(); }
+      });
+      if (livePrice >= minP && livePrice <= maxP) {
+        const py = toY(livePrice), pCol = last.c >= last.o ? "#10b981" : "#f43f5e";
+        ctx.strokeStyle = pCol; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(cw, py); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = pCol; ctx.fillRect(cw + 4, py - 10, rp - 8, 20); ctx.fillStyle = "#0b1120"; ctx.font = "bold 11px monospace"; ctx.fillText("$" + Math.round(livePrice).toLocaleString(), cw + 8, py + 4);
+      }
+    }
+    function animate() { if (latestArgs && !document.hidden) drawChart(latestArgs.candles, latestArgs.entry, latestArgs.wLow, latestArgs.wHigh, latestArgs.price); requestAnimationFrame(animate); }
+    renderAll(); fetchLive(); requestAnimationFrame(animate); setInterval(fetchLive, 4000);
+  </script>
+</body>
+</html>
