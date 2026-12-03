@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>서현 · 기평 대리 정산판</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #181b22;
+      --card-2: #20242e;
+      --border: #2b303d;
+      --text: #f3f5f8;
+      --muted: #9aa3b2;
+      --accent: #34d399;
+      --accent-dim: rgba(52, 211, 153, 0.14);
+      --warn: #fbbf24;
+      --warn-dim: rgba(251, 191, 36, 0.14);
+      --danger: #f87171;
+      --danger-dim: rgba(248, 113, 113, 0.14);
+      --blue: #60a5fa;
+      --blue-dim: rgba(96, 165, 250, 0.14);
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f4f6f9;
+        --card: #ffffff;
+        --card-2: #f8fafc;
+        --border: #e2e8f0;
+        --text: #111827;
+        --muted: #64748b;
+        --accent: #059669;
+        --accent-dim: rgba(5, 150, 105, 0.1);
+        --warn: #d97706;
+        --warn-dim: rgba(217, 119, 6, 0.1);
+        --danger: #dc2626;
+        --danger-dim: rgba(220, 38, 38, 0.1);
+        --blue: #2563eb;
+        --blue-dim: rgba(37, 99, 235, 0.1);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 14px 14px calc(28px + env(safe-area-inset-bottom));
+    }
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 10px;
+    }
+    h1 {
+      font-size: 1.2rem;
+      margin: 0;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 760px) {
+      .grid {
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+      }
+      .span-2 { grid-column: 1 / -1; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .card-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      margin: 0 0 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .badge {
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
+    /* Share summary */
+    .share-hero {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .share-card {
+      border-radius: 14px;
+      padding: 14px;
+      border: 1px solid var(--border);
+    }
+    .share-card.seohyun {
+      background: var(--blue-dim);
+      border-color: rgba(96, 165, 250, 0.35);
+    }
+    .share-card.gipyeong {
+      background: var(--accent-dim);
+      border-color: rgba(52, 211, 153, 0.35);
+    }
+    .share-name {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .share-amount {
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .share-card.seohyun .share-amount { color: var(--blue); }
+    .share-card.gipyeong .share-amount { color: var(--accent); }
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .stat-box {
+      background: var(--card-2);
+      border-radius: 12px;
+      padding: 10px;
+    }
+    .stat-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+    .stat-val {
+      font-size: 0.92rem;
+      font-weight: 700;
+    }
+    /* Inputs */
+    label {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip:active { transform: scale(0.97); }
+    .calc-result {
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-top: 10px;
+      border: 1px solid var(--border);
+    }
+    .calc-result.good { background: var(--accent-dim); border-color: rgba(52, 211, 153, 0.35); }
+    .calc-result.mid { background: var(--warn-dim); border-color: rgba(251, 191, 36, 0.35); }
+    .calc-result.bad { background: var(--danger-dim); border-color: rgba(248, 113, 113, 0.35); }
+    .calc-main {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 1.02rem;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+    .calc-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      background: var(--accent);
+      color: #072318;
+      margin-top: 4px;
+    }
+    .btn:active { opacity: 0.9; }
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+    /* Logs */
+    .log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .log-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      gap: 10px;
+    }
+    .log-left { min-width: 0; }
+    .log-top {
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .log-meta {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .log-right {
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .log-net {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--accent);
+    }
+    .del-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.72rem;
+      cursor: pointer;
+      padding: 2px 0 0;
+      text-decoration: underline;
+    }
+    /* Guide */
+    .guide-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    @media (min-width: 600px) {
+      .guide-grid { grid-template-columns: 1fr 1fr; }
+    }
+    .spot {
+      background: var(--card-2);
+      border-radius: 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+    }
+    .spot b { font-size: 0.86rem; display: block; margin-bottom: 3px; }
+    .spot span { font-size: 0.78rem; color: var(--muted); display: block; }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.84rem;
+      padding: 18px 8px;
+      background: var(--card-2);
+      border-radius: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>🚗 서현 · 기평 대리 정산판</h1>
+        <div class="sub">2인 1조 팀 기록 · 카카오대리 / 티맵대리</div>
+      </div>
+      <span class="badge" id="daysCount">0일 기록</span>
+    </header>
+
+    <div class="grid">
+      <!-- 1. 누적 정산 현황 -->
+      <section class="card span-2">
+        <div class="card-title">
+          <span>💰 서현 · 기평 누적 정산 현황</span>
+          <span style="font-size:0.74rem;color:var(--muted)">경비 제외 50:50 N빵</span>
+        </div>
+        <div class="share-hero">
+          <div class="share-card seohyun">
+            <div class="share-name">서현 누적 몫 (50%)</div>
+            <div class="share-amount" id="totalDaughterShare">0원</div>
+          </div>
+          <div class="share-card gipyeong">
+            <div class="share-name">기평 누적 몫 (50%)</div>
+            <div class="share-amount" id="totalMyShare">0원</div>
+          </div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-box">
+            <div class="stat-label">총 콜 매출</div>
+            <div class="stat-val" id="totalGross">0원</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">총 경비 (수수료·보험·기름)</div>
+            <div class="stat-val" id="totalExp">0원</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">순수익 합계</div>
+            <div class="stat-val" id="totalNet">0원</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 콜 잡기 전 3초 손익 판별기 -->
+      <section class="card">
+        <div class="card-title">
+          <span>⚡ 콜 잡기 전 3초 판별기</span>
+          <span style="font-size:0.73rem;color:var(--muted)">모닝 지원차 기준</span>
+        </div>
+        <div class="chips">
+          <button class="chip" onclick="quickFare(15000, 7)">1.5만(7km)</button>
+          <button class="chip" onclick="quickFare(20000, 12)">2만(12km)</button>
+          <button class="chip" onclick="quickFare(25000, 15)">2.5만(15km)</button>
+          <button class="chip" onclick="quickFare(30000, 20)">3만(20km)</button>
+          <button class="chip" onclick="quickFare(40000, 30)">4만(30km)</button>
+        </div>
+        <div class="row-2">
+          <div>
+            <label>콜 요금 (원)</label>
+            <input type="number" id="cFare" value="25000" step="1000" oninput="calcCall()" />
+          </div>
+          <div>
+            <label>예상 거리 (km)</label>
+            <input type="number" id="cDist" value="15" step="1" oninput="calcCall()" />
+          </div>
+        </div>
+        <div class="row-2">
+          <div>
+            <label>플랫폼 수수료 (%)</label>
+            <input type="number" id="cFee" value="20" step="1" oninput="calcCall()" />
+          </div>
+          <div>
+            <label>지원차 모닝 연비 (원/km)</label>
+            <input type="number" id="cFuelRate" value="130" step="10" oninput="calcCall()" />
+          </div>
+        </div>
+        <div class="calc-result good" id="calcBox">
+          <div class="calc-main">
+            <span id="calcVerdict">🟢 각자 약 9,025원씩!</span>
+            <span id="calcNet">+18,050원 남음</span>
+          </div>
+          <div class="calc-sub" id="calcDetail">수수료 5,000원 · 기름값 1,950원 차감 뒤 반반 나눔 (일일보험 9,000원은 하루 총액에서 차감)</div>
+        </div>
+      </section>
+
+      <!-- 3. 오늘 운행 기록하기 -->
+      <section class="card">
+        <div class="card-title">
+          <span>📝 오늘 운행 정산 &amp; 기록</span>
+          <span style="font-size:0.73rem;color:var(--muted)">경비 빼고 50:50</span>
+        </div>
+        <div class="row-2">
+          <div>
+            <label>날짜</label>
+            <input type="date" id="lDate" />
+          </div>
+          <div>
+            <label>앱 선택</label>
+            <select id="lApp">
+              <option value="카카오+티맵">카카오+티맵</option>
+              <option value="카카오대리">카카오대리</option>
+              <option value="티맵대리">티맵대리</option>
+              <option value="기타">기타</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-2">
+          <div>
+            <label>총 콜 매출 (원)</label>
+            <input type="number" id="lGross" placeholder="예: 100000" step="1000" oninput="previewDailySplit()" />
+          </div>
+          <div>
+            <label>완료 콜 수</label>
+            <input type="number" id="lCalls" value="4" min="1" />
+          </div>
+        </div>
+        <div class="row-2">
+          <div>
+            <label>일일 보험료 (원)</label>
+            <input type="number" id="lIns" value="9000" step="1000" oninput="previewDailySplit()" />
+          </div>
+          <div>
+            <label>지원차 기름값 (원)</label>
+            <input type="number" id="lFuel" value="12000" step="1000" oninput="previewDailySplit()" />
+          </div>
+        </div>
+        <div id="splitPreview" style="background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:0.8rem;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+            <span>수수료(20%) + 보험 + 기름 제외 순이익:</span>
+            <b id="prevNet" style="color:var(--text)">0원</b>
+          </div>
+          <div style="display:flex;justify-content:space-between;">
+            <span>👉 서현 몫: <b id="prevDaughter" style="color:var(--blue)">0원</b></span>
+            <span>👉 기평 몫: <b id="prevMy" style="color:var(--accent)">0원</b></span>
+          </div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <label>메모 (선택)</label>
+          <input type="text" id="lNote" placeholder="예: 둔산동 3콜, 봉명동 1콜. 오늘도 수고!" />
+        </div>
+        <button class="btn" onclick="addLog()">+ 오늘 정산 저장하기</button>
+      </section>
+
+      <!-- 4. 운행 일지 목록 -->
+      <section class="card span-2">
+        <div class="card-title">
+          <span>📒 누적 운행 일지</span>
+          <button class="btn-ghost" onclick="exportCsv()">CSV 저장</button>
+        </div>
+        <div class="log-list" id="logList">
+          <div class="empty">아직 기록이 없어요! 첫 운행 끝나고 바로 기록해 봐요 🚗</div>
+        </div>
+      </section>
+
+      <!-- 5. 대전 저녁 실전 가이드 -->
+      <section class="card span-2">
+        <div class="card-title">
+          <span>🗺️ 대전 서현 · 기평 2인 1조 실전 포인트</span>
+          <span style="font-size:0.73rem;color:var(--muted)">피크 20:30 ~ 01:00</span>
+        </div>
+        <div class="guide-grid">
+          <div class="spot">
+            <b>1. 서구 둔산동 · 탄방동 (최대 콜 밭)</b>
+            <span>시청역~갤러리아 뒤 먹자골목. 직장인 회식이 많아 세종·유성·노은 쪽 단가 좋은 중거리 콜이 자주 떠요.</span>
+          </div>
+          <div class="spot">
+            <b>2. 유성 봉명동 · 유성온천역</b>
+            <span>먹자골목·호텔가 주변. 서구·세종·공주·계룡으로 나가는 장거리 콜 잡기 좋고 지원차 대기 공간 찾기도 수월해요.</span>
+          </div>
+          <div class="spot">
+            <b>3. 중구 은행동·대흥동 · 동구 대전역</b>
+            <span>초반 워밍업으로 좋아요. 다만 1만~1.5만 원 단거리는 지원차 기름값 때문에 거르는 게 유리해요.</span>
+          </div>
+          <div class="spot">
+            <b>4. 2인 1조 커트라인 원칙</b>
+            <span>모닝 1km당 기름값 약 130원 + 수수료 20%. 최소 <b>2만 원 이상</b> 또는 <b>외곽/장거리</b> 위주로 타야 둘이 움직인 보람이 남아요!</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const K_LOGS = 'daeri_logs_v1';
+
+    let logs = [];
+
+    function fmt(n) {
+      return Math.round(n).toLocaleString('ko-KR') + '원';
+    }
+
+    function init() {
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      document.getElementById('lDate').value = `${yyyy}-${mm}-${dd}`;
+
+      try {
+        const savedLogs = localStorage.getItem(K_LOGS);
+        if (savedLogs) logs = JSON.parse(savedLogs);
+      } catch (e) {}
+
+      calcCall();
+      render();
+    }
+
+    function quickFare(f, d) {
+      document.getElementById('cFare').value = f;
+      document.getElementById('cDist').value = d;
+      calcCall();
+    }
+
+    function calcCall() {
+      const fare = Number(document.getElementById('cFare').value) || 0;
+      const dist = Number(document.getElementById('cDist').value) || 0;
+      const feePct = Number(document.getElementById('cFee').value) || 20;
+      const fuelRate = Number(document.getElementById('cFuelRate').value) || 130;
+
+      const fee = Math.round(fare * (feePct / 100));
+      const fuel = Math.round(dist * fuelRate);
+      const callNet = fare - fee - fuel;
+      const half = Math.round(callNet / 2);
+
+      const box = document.getElementById('calcBox');
+      const verdict = document.getElementById('calcVerdict');
+      const netEl = document.getElementById('calcNet');
+      const detailEl = document.getElementById('calcDetail');
+
+      box.className = 'calc-result ' + (half >= 8000 ? 'good' : half >= 5000 ? 'mid' : 'bad');
+      verdict.textContent = half >= 8000 ? `🟢 각자 약 ${fmt(half)}씩!` : half >= 5000 ? `🟡 각자 약 ${fmt(half)} (무난)` : `🔴 각자 ${fmt(half)} (기름값 대비 비추)`;
+      netEl.textContent = (callNet >= 0 ? '+' : '') + fmt(callNet) + ' 남음';
+      detailEl.textContent = `수수료 ${fmt(fee)} · 기름값 약 ${fmt(fuel)} 차감 뒤 반반 나눔 (일일보험 9,000원은 하루 총액에서 차감)`;
+    }
+
+    function previewDailySplit() {
+      const gross = Number(document.getElementById('lGross').value) || 0;
+      const ins = Number(document.getElementById('lIns').value) || 0;
+      const fuel = Number(document.getElementById('lFuel').value) || 0;
+      const fee = Math.round(gross * 0.2);
+      const net = Math.max(0, gross - fee - ins - fuel);
+      const daughter = Math.round(net / 2);
+      const my = net - daughter;
+
+      document.getElementById('prevNet').textContent = fmt(net);
+      document.getElementById('prevDaughter').textContent = fmt(daughter);
+      document.getElementById('prevMy').textContent = fmt(my);
+    }
+
+    function addLog() {
+      const date = document.getElementById('lDate').value;
+      const app = document.getElementById('lApp').value;
+      const gross = Number(document.getElementById('lGross').value) || 0;
+      const calls = Number(document.getElementById('lCalls').value) || 1;
+      const ins = Number(document.getElementById('lIns').value) || 0;
+      const fuel = Number(document.getElementById('lFuel').value) || 0;
+      const note = document.getElementById('lNote').value.trim();
+
+      if (gross <= 0) return;
+
+      const fee = Math.round(gross * 0.2);
+      const net = gross - fee - ins - fuel;
+      const daughter = Math.round(net / 2);
+      const my = net - daughter;
+
+      logs.unshift({
+        id: Date.now(),
+        date,
+        app,
+        gross,
+        calls,
+        fee,
+        ins,
+        fuel,
+        net,
+        daughter,
+        my,
+        note
+      });
+      localStorage.setItem(K_LOGS, JSON.stringify(logs));
+      document.getElementById('lGross').value = '';
+      document.getElementById('lNote').value = '';
+      previewDailySplit();
+      render();
+    }
+
+    function delLog(id) {
+      logs = logs.filter(x => x.id !== id);
+      localStorage.setItem(K_LOGS, JSON.stringify(logs));
+      render();
+    }
+
+    function render() {
+      let sumGross = 0, sumExp = 0, sumNet = 0, sumMy = 0, sumDaughter = 0;
+      logs.forEach(x => {
+        sumGross += x.gross;
+        const fee = x.fee !== undefined ? x.fee : Math.round(x.gross * 0.2);
+        const ins = x.ins !== undefined ? x.ins : 9000;
+        sumExp += (fee + ins + x.fuel);
+        sumNet += x.net;
+        sumMy += (x.my !== undefined ? x.my : Math.round(x.net / 2));
+        sumDaughter += (x.daughter !== undefined ? x.daughter : Math.floor(x.net / 2));
+      });
+
+      document.getElementById('daysCount').textContent = `${logs.length}일 기록`;
+      document.getElementById('totalDaughterShare').textContent = fmt(sumDaughter);
+      document.getElementById('totalMyShare').textContent = fmt(sumMy);
+      document.getElementById('totalGross').textContent = fmt(sumGross);
+      document.getElementById('totalExp').textContent = fmt(sumExp);
+      document.getElementById('totalNet').textContent = fmt(sumNet);
+
+      const listEl = document.getElementById('logList');
+      listEl.innerHTML = '';
+      if (logs.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.textContent = '아직 기록이 없어요! 첫 운행 끝나고 바로 기록해 봐요 🚗';
+        listEl.appendChild(empty);
+        return;
+      }
+
+      logs.forEach(x => {
+        const item = document.createElement('div');
+        item.className = 'log-item';
+
+        const left = document.createElement('div');
+        left.className = 'log-left';
+
+        const top = document.createElement('div');
+        top.className = 'log-top';
+        top.innerHTML = `<span>${escapeHtml(x.date)}</span><span class="badge">${escapeHtml(x.app)}</span><span>${Number(x.calls) || 1}콜</span>`;
+
+        const meta = document.createElement('div');
+        meta.className = 'log-meta';
+        meta.textContent = `매출 ${fmt(x.gross)} · 보험 ${fmt(x.ins || 9000)} · 기름 ${fmt(x.fuel)}`;
+
+        const split = document.createElement('div');
+        split.style.cssText = 'font-size:0.75rem;color:var(--muted);margin-top:2px;';
+        const dVal = x.daughter !== undefined ? x.daughter : Math.round(x.net / 2);
+        const mVal = x.my !== undefined ? x.my : Math.round(x.net / 2);
+        split.textContent = `👉 서현 +${fmt(dVal)} | 기평 +${fmt(mVal)}` + (x.note ? ` · ${x.note}` : '');
+
+        left.appendChild(top);
+        left.appendChild(meta);
+        left.appendChild(split);
+
+        const right = document.createElement('div');
+        right.className = 'log-right';
+        const netDiv = document.createElement('div');
+        netDiv.className = 'log-net';
+        netDiv.textContent = `+${fmt(x.net)}`;
+        const delBtn = document.createElement('button');
+        delBtn.className = 'del-btn';
+        delBtn.textContent = '삭제';
+        delBtn.onclick = () => delLog(x.id);
+        right.appendChild(netDiv);
+        right.appendChild(delBtn);
+
+        item.appendChild(left);
+        item.appendChild(right);
+        listEl.appendChild(item);
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function exportCsv() {
+      if (!logs.length) return;
+      const rows = [['날짜','앱','콜수','총매출','수수료','보험료','기름값','순수익','서현몫','기평몫','메모']];
+      logs.forEach(x => rows.push([
+        x.date, x.app, x.calls, x.gross,
+        x.fee || Math.round(x.gross * 0.2), x.ins || 9000, x.fuel,
+        x.net, x.daughter || Math.round(x.net / 2), x.my || Math.round(x.net / 2),
+        x.note || ''
+      ]));
+      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'seohyun_gipyeong_daeri.csv';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    init();
+  </script>
+</body>
+</html>
