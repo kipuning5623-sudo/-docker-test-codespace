@@ -91,7 +91,7 @@
         <div class="sim-box">
           <div class="field"><label>목표가 시뮬레이션 ($)</label><input type="number" step="100" id="in-target" value="67000" /></div>
           <div class="btn-row">
-            <button class="chip-btn" onclick="setTarget(60493.6)">본전($60.5K)</button>
+            <button class="chip-btn" onclick="setTarget(60353.7)">본전($60.4K)</button>
             <button class="chip-btn" onclick="setTarget(63700)">3파 1:1($63.7K)</button>
             <button class="chip-btn" onclick="setTarget(67400)">KP 67.4K</button>
             <button class="chip-btn" onclick="setTarget(70000)">70K</button>
@@ -120,13 +120,13 @@
       wlow: document.getElementById("in-wlow"), whigh: document.getElementById("in-whigh"),
       target: document.getElementById("in-target")
     };
-    const defs = { qty: 0.2224, entry: 60493.6, lev: 10, res: 830, wlow: 57842.5, whigh: 61486.1, target: 67000 };
+    const defs = { qty: 0.2632, entry: 60353.7, lev: 10, res: 830, wlow: 57842.5, whigh: 61486.1, target: 67000 };
     Object.keys(els).forEach(k => {
-      const s = localStorage.getItem("kp_" + k);
+      const s = localStorage.getItem("kp_v2_" + k);
       els[k].value = s !== null ? s : defs[k];
-      els[k].addEventListener("input", () => { localStorage.setItem("kp_" + k, els[k].value); renderAll(); });
+      els[k].addEventListener("input", () => { localStorage.setItem("kp_v2_" + k, els[k].value); renderAll(); });
     });
-    function setTarget(p) { els.target.value = p; localStorage.setItem("kp_target", p); renderAll(); }
+    function setTarget(p) { els.target.value = p; localStorage.setItem("kp_v2_target", p); renderAll(); }
     let market = { price: 59600, high24: 61486.1, low24: 57842.5, change24: 0, usdkrw: 1326, candles: [] };
     async function fetchLive() {
       try {
