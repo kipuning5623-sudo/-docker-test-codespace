@@ -49,6 +49,8 @@
   .led.down { color: var(--red); text-shadow: 0 0 9px rgba(255,75,92,.4), 0 0 26px rgba(255,75,92,.14); }
   .led.flat { color: #9fb4c4; text-shadow: none; }
   .led .cur { font-family: -apple-system, sans-serif; font-size: .55em; color: var(--dim); margin-right: 3px; }
+  .led.krw { font-size: clamp(21px, 6.9vw, 29px); }
+  .led .cur2 { font-family: -apple-system, sans-serif; font-size: .6em; color: var(--dim); margin-left: 4px; }
   .foot { grid-column: 1 / -1; display: flex; justify-content: space-between;
     font-size: 9.5px; color: var(--dim); letter-spacing: .6px; margin-top: 1px; }
   .foot b { color: #7e9a90; font-weight: 600; }
@@ -71,10 +73,10 @@
     <div class="foot"><span data-s>—</span><span>24h <b data-hl>—</b></span></div>
   </div>
 
-  <div class="row" id="r-bgb">
-    <div class="name">비트겟 <em>BGB/USDT</em></div>
+  <div class="row" id="r-upbit">
+    <div class="name">비트코인 업비트 <em>KRW-BTC</em></div>
     <div class="chg" data-chg>—</div>
-    <div class="led" data-led><span class="cur">$</span><span data-p>-,---.----</span></div>
+    <div class="led krw" data-led><span data-p>--,---,---</span><span class="cur2">원</span></div>
     <div class="foot"><span data-s>—</span><span>24h <b data-hl>—</b></span></div>
   </div>
 
@@ -142,13 +144,12 @@ async function bitget(sym) {
   return {p: num(d.lastPr), r: num(d.change24h) * 100, hi: num(d.high24h), lo: num(d.low24h)};
 }
 
-async function bgb() {
-  const r = await fetch(BG + '/spot/market/tickers?symbol=BGBUSDT', {cache: 'no-store'});
+async function upbit() {
+  const r = await fetch('https://api.upbit.com/v1/ticker?markets=KRW-BTC', {cache: 'no-store'});
   const j = await r.json();
-  const d = (j.data || [])[0];
+  const d = (j.data || j || [])[0];
   if (!d) return null;
-  const p = num(d.lastPr), o = num(d.open);
-  return {p, r: o ? (p - o) / o * 100 : 0, hi: num(d.high24h), lo: num(d.low24h)};
+  return {p: num(d.trade_price), r: num(d.signed_change_rate) * 100, hi: num(d.high_price), lo: num(d.low_price)};
 }
 
 async function viaJina(url) {
@@ -184,9 +185,9 @@ async function naver() {
 
 async function crypto() {
   try {
-    const [b, g] = await Promise.all([bitget('BTCUSDT'), bgb()]);
-    if (b) paint('r-btc', b.p, b.r, 1, {status: '비트겟 · 10배', right: nf(b.lo, 0) + ' – ' + nf(b.hi, 0)});
-    if (g) paint('r-bgb', g.p, g.r, 4, {status: '현물', right: nf(g.lo, 4) + ' – ' + nf(g.hi, 4)});
+    const [b, g] = await Promise.all([bitget('BTCUSDT'), upbit()]);
+    if (b) paint('r-btc', b.p, b.r, 1, {status: '비트겟 선물', right: nf(b.lo, 0) + ' – ' + nf(b.hi, 0)});
+    if (g) paint('r-upbit', g.p, g.r, 0, {status: '업비트 현물', right: nf(g.lo, 0) + ' – ' + nf(g.hi, 0)});
     const t = new Date();
     document.getElementById('stamp').textContent =
       t.toLocaleDateString('ko-KR') + '  ' +
