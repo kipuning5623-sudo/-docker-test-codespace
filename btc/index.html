@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ko" data-wide>
+<html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>BTC 전광판</title>
+<title>시세 전광판</title>
 <style>
   @font-face {
     font-family: 'DSEG7';
@@ -13,157 +13,200 @@
   }
   :root {
     --bg: #05070a;
+    --panel: #0b1119;
+    --line: #16202b;
     --mint: #2effc0;
     --red: #ff4b5c;
-    --dim: #4a5b6b;
-    --amber: #ffb648;
+    --dim: #4d5f70;
+    --text: #d8ece5;
   }
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0; padding: 0; background: var(--bg); color: #dff7ee;
-    font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
-    -webkit-tap-highlight-color: transparent;
-  }
-  body {
-    min-height: 100vh; display: flex; flex-direction: column; justify-content: center;
-    align-items: center; padding: 24px 18px calc(24px + env(safe-area-inset-bottom));
-    position: relative; overflow: hidden;
-  }
-  /* 스캔라인 */
-  body::after {
-    content: ''; position: fixed; inset: 0; pointer-events: none;
-    background: repeating-linear-gradient(0deg, rgba(0,0,0,.32) 0 1px, rgba(0,0,0,0) 1px 3px);
-    opacity: .5;
-  }
-  .board { width: 100%; max-width: 420px; display: grid; gap: 18px; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  body { min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    padding: 16px 14px calc(16px + env(safe-area-inset-bottom)); position: relative; overflow: hidden; }
+  body::after { content: ''; position: fixed; inset: 0; pointer-events: none; opacity: .45;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.34) 0 1px, rgba(0,0,0,0) 1px 3px); }
+
+  .board { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 7px; }
 
   .head { display: flex; justify-content: space-between; align-items: center;
-    font-size: 11px; letter-spacing: 1.6px; color: var(--dim); }
-  .live { display: flex; align-items: center; gap: 6px; color: var(--red); font-weight: 700; }
-  .live .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red);
-    animation: blink 1.1s steps(2, start) infinite; margin-right: 5px; }
+    font-size: 10.5px; letter-spacing: 1.7px; color: var(--dim); padding: 0 2px 2px; }
+  .live { display: flex; align-items: center; gap: 5px; color: var(--red); font-weight: 700; }
+  .live i { width: 6px; height: 6px; border-radius: 50%; background: var(--red); display: block;
+    animation: blink 1.1s steps(2, start) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
 
-  .row { display: grid; gap: 2px; }
-  .name { font-size: 12px; letter-spacing: 2px; color: var(--dim); }
-  .led {
-    font-family: 'DSEG7', ui-monospace, monospace;
-    font-size: clamp(38px, 13vw, 62px); line-height: 1.06; letter-spacing: 1px;
-    color: var(--mint); text-shadow: 0 0 10px rgba(46,255,192,.45), 0 0 34px rgba(46,255,192,.18);
-    font-variant-numeric: tabular-nums; transition: color .3s;
-  }
-  .led.down { color: var(--red); text-shadow: 0 0 10px rgba(255,75,92,.45), 0 0 34px rgba(255,75,92,.16); }
-  .led.small { font-size: clamp(26px, 8.4vw, 40px); }
-  .meta { display: flex; gap: 12px; font-size: 11.5px; color: var(--dim);
-    font-variant-numeric: tabular-nums; margin-top: 2px; }
-  .meta b { color: #bfe6da; font-weight: 600; }
+  .row { background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 9px 12px 8px; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: baseline; }
+  .name { font-size: 12.5px; font-weight: 700; letter-spacing: .3px; color: #a9c3b9; }
+  .name em { font-style: normal; font-size: 10px; color: var(--dim); letter-spacing: .8px; margin-left: 5px; font-weight: 500; }
+  .chg { font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+  .led { grid-column: 1 / -1; font-family: 'DSEG7', ui-monospace, monospace;
+    font-size: clamp(26px, 8.6vw, 36px); line-height: 1.12; letter-spacing: .5px; color: var(--mint);
+    text-shadow: 0 0 9px rgba(46,255,192,.4), 0 0 26px rgba(46,255,192,.14);
+    font-variant-numeric: tabular-nums; transition: color .25s; }
+  .led.down { color: var(--red); text-shadow: 0 0 9px rgba(255,75,92,.4), 0 0 26px rgba(255,75,92,.14); }
+  .led.flat { color: #9fb4c4; text-shadow: none; }
+  .led .cur { font-family: -apple-system, sans-serif; font-size: .55em; color: var(--dim); margin-right: 3px; }
+  .foot { grid-column: 1 / -1; display: flex; justify-content: space-between;
+    font-size: 9.5px; color: var(--dim); letter-spacing: .6px; margin-top: 1px; }
+  .foot b { color: #7e9a90; font-weight: 600; }
 
-  .hr { height: 1px; background: linear-gradient(90deg, rgba(46,255,192,.28), rgba(46,255,192,0)); }
-
-  .bar { height: 4px; border-radius: 4px; background: #12202a; position: relative; overflow: hidden; }
-  .bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--red), var(--amber), var(--mint)); }
-  .barlab { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--dim); margin-top: 5px; font-variant-numeric: tabular-nums; }
-
-  .tick { margin-top: 2px; font-size: 11px; letter-spacing: 1px; color: var(--dim);
-    white-space: nowrap; overflow: hidden; text-align: center; }
-  .tick span { display: inline-block; animation: slide 18s linear infinite; }
-  @keyframes slide { from { transform: translateX(20%); } to { transform: translateX(-60%); } }
-
-  .stamp { text-align: center; font-size: 10.5px; letter-spacing: 1.4px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .stamp { text-align: center; font-size: 10px; letter-spacing: 1.3px; color: var(--dim);
+    font-variant-numeric: tabular-nums; margin-top: 9px; }
 </style>
 </head>
 <body>
 <div class="board">
   <div class="head">
-    <span>BTC / USDT 무기한</span>
-    <span class="live"><span class="dot"></span>LIVE</span>
+    <span>시세 전광판 · LIVE</span>
+    <span class="live"><i></i>ON AIR</span>
   </div>
 
-  <div class="row">
-    <div class="led" id="btc">--,---.-</div>
-    <div class="meta">
-      <span>24h <b id="btcChg">—</b></span>
-      <span>고 <b id="btcHi">—</b></span>
-      <span>저 <b id="btcLo">—</b></span>
-    </div>
-    <div class="bar"><span id="btcPos" style="width:50%"></span></div>
-    <div class="barlab"><span id="btcLoL">—</span><span id="btcHiL">—</span></div>
+  <div class="row" id="r-btc">
+    <div class="name">비트코인 <em>BTC/USDT</em></div>
+    <div class="chg" data-chg>—</div>
+    <div class="led" data-led><span class="cur">$</span><span data-p>--,---.-</span></div>
+    <div class="foot"><span data-s>—</span><span>24h <b data-hl>—</b></span></div>
   </div>
 
-  <div class="hr"></div>
-
-  <div class="row">
-    <div class="name">ETH / USDT</div>
-    <div class="led small" id="eth">-,---.-</div>
-    <div class="meta"><span>24h <b id="ethChg">—</b></span></div>
+  <div class="row" id="r-bgb">
+    <div class="name">비트겟 <em>BGB/USDT</em></div>
+    <div class="chg" data-chg>—</div>
+    <div class="led" data-led><span class="cur">$</span><span data-p>-,---.----</span></div>
+    <div class="foot"><span data-s>—</span><span>24h <b data-hl>—</b></span></div>
   </div>
 
-  <div class="hr"></div>
+  <div class="row" id="r-es">
+    <div class="name">S&amp;P 500 <em>선물</em></div>
+    <div class="chg" data-chg>—</div>
+    <div class="led" data-led><span data-p>-,-——.--</span></div>
+    <div class="foot"><span data-s>—</span><span>전일 종가 <b data-hl>—</b></span></div>
+  </div>
 
-  <div class="tick"><span id="tickline">비트코인 실시간 시세 · 조용히 지켜보는 중 ·</span></div>
+  <div class="row" id="r-nq">
+    <div class="name">나스닥 <em>100 선물</em></div>
+    <div class="chg" data-chg>—</div>
+    <div class="led" data-led><span data-p>--,---.--</span></div>
+    <div class="foot"><span data-s>—</span><span>전일 종가 <b data-hl>—</b></span></div>
+  </div>
+
+  <div class="row" id="r-kospi">
+    <div class="name">코스피 <em>KOSPI</em></div>
+    <div class="chg" data-chg>—</div>
+    <div class="led" data-led><span data-p>-,-——.--</span></div>
+    <div class="foot"><span data-s>—</span><span>장 상태 <b data-hl>—</b></span></div>
+  </div>
+
+  <div class="row" id="r-kosdaq">
+    <div class="name">코스닥 <em>KOSDAQ</em></div>
+    <div class="chg" data-chg>—</div>
+    <div class="led" data-led><span data-p>---.--</span></div>
+    <div class="foot"><span data-s>—</span><span>장 상태 <b data-hl>—</b></span></div>
+  </div>
+
   <div class="stamp" id="stamp">연결 중</div>
 </div>
 
 <script>
-const API = 'https://api.bitget.com/api/v2/mix/market/ticker';
-const Q = 'productType=USDT-FUTURES&symbol=';
+const CORS = 'https://r.jina.ai/https://';
+const BG = 'https://api.bitget.com/api/v2';
+const nf = (v, d) => Number(v).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+const num = s => Number(String(s).replace(/[,\s]/g, ''));
 
-function fmt(v, d) {
-  return Number(v).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+function paint(id, price, ratio, digits, meta) {
+  const row = document.getElementById(id);
+  const p = row.querySelector('[data-p]');
+  const led = row.querySelector('[data-led]');
+  const chg = row.querySelector('[data-chg]');
+  if (price == null || isNaN(price)) return;
+  p.textContent = nf(price, digits);
+  led.classList.toggle('down', ratio < -0.0001);
+  led.classList.toggle('flat', Math.abs(ratio) < 0.0001);
+  chg.textContent = (ratio > 0 ? '▲ +' : ratio < 0 ? '▼ ' : '– ') + nf(ratio, 2) + '%';
+  chg.style.color = ratio > 0 ? 'var(--mint)' : ratio < 0 ? 'var(--red)' : 'var(--dim)';
+  if (meta) {
+    const s = row.querySelector('[data-s]');
+    const hl = row.querySelector('[data-hl]');
+    if (meta.status != null) s.textContent = meta.status;
+    if (meta.right != null) hl.textContent = meta.right;
+  }
 }
 
-async function get(sym) {
-  const r = await fetch(API + '?' + Q + sym, {cache: 'no-store'});
+async function bitget(sym) {
+  const r = await fetch(BG + '/mix/market/ticker?symbol=' + sym + '&productType=USDT-FUTURES', {cache: 'no-store'});
   const j = await r.json();
-  return (j.data || [])[0] || null;
+  const d = (j.data || [])[0];
+  if (!d) return null;
+  return {p: num(d.lastPr), r: num(d.change24h) * 100, hi: num(d.high24h), lo: num(d.low24h)};
 }
 
-let lastDir = 0;
+async function bgb() {
+  const r = await fetch(BG + '/spot/market/tickers?symbol=BGBUSDT', {cache: 'no-store'});
+  const j = await r.json();
+  const d = (j.data || [])[0];
+  if (!d) return null;
+  const p = num(d.lastPr), o = num(d.open);
+  return {p, r: o ? (p - o) / o * 100 : 0, hi: num(d.high24h), lo: num(d.low24h)};
+}
 
-async function tick() {
+async function viaJina(url) {
+  const r = await fetch(CORS + url + '&_=' + Date.now(), {cache: 'no-store'});
+  const t = await r.text();
+  const i = t.indexOf('{');
+  return JSON.parse(t.slice(i));
+}
+
+async function futures(sym, id) {
   try {
-    const [b, e] = await Promise.all([get('BTCUSDT'), get('ETHUSDT')]);
-    if (b) {
-      const p = Number(b.lastPr);
-      const pct = Number(b.change24h) * 100;
-      const hi = Number(b.high24h), lo = Number(b.low24h);
-      const el = document.getElementById('btc');
-      el.textContent = fmt(p, 1);
-      el.classList.toggle('down', pct < 0);
-      const chg = document.getElementById('btcChg');
-      chg.textContent = (pct >= 0 ? '+' : '') + fmt(pct, 2) + '%';
-      chg.style.color = pct >= 0 ? 'var(--mint)' : 'var(--red)';
-      document.getElementById('btcHi').textContent = fmt(hi, 0);
-      document.getElementById('btcLo').textContent = fmt(lo, 0);
-      document.getElementById('btcHiL').textContent = fmt(hi, 0);
-      document.getElementById('btcLoL').textContent = fmt(lo, 0);
-      const pos = hi > lo ? Math.max(0, Math.min(100, (p - lo) / (hi - lo) * 100)) : 50;
-      document.getElementById('btcPos').style.width = pos.toFixed(1) + '%';
+    const j = await viaJina('https://query1.finance.yahoo.com/v8/finance/chart/' + sym + '?interval=1m&range=1d');
+    const m = j.chart.result[0].meta;
+    const p = m.regularMarketPrice, prev = m.chartPreviousClose || m.previousClose;
+    const t = m.regularMarketTime ? new Date(m.regularMarketTime * 1000) : null;
+    paint(id, p, prev ? (p - prev) / prev * 100 : 0, 2, {
+      status: t ? '최근 ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') : '—',
+      right: nf(prev, 2)
+    });
+  } catch (e) {}
+}
+
+async function naver() {
+  try {
+    const j = await viaJina('https://polling.finance.naver.com/api/realtime/domestic/index/KOSPI,KOSDAQ');
+    for (const d of j.datas || []) {
+      const id = d.itemCode === 'KOSPI' ? 'r-kospi' : 'r-kosdaq';
+      const st = {OPEN: '장중', PREOPEN: '장전', CLOSE: '마감'}[d.marketStatus] || d.marketStatus;
+      paint(id, num(d.closePrice), num(d.fluctuationsRatio), 2, {status: st, right: st});
     }
-    if (e) {
-      const p = Number(e.lastPr);
-      const pct = Number(e.change24h) * 100;
-      const el = document.getElementById('eth');
-      el.textContent = fmt(p, 2);
-      el.classList.toggle('down', pct < 0);
-      const chg = document.getElementById('ethChg');
-      chg.textContent = (pct >= 0 ? '+' : '') + fmt(pct, 2) + '%';
-      chg.style.color = pct >= 0 ? 'var(--mint)' : 'var(--red)';
-    }
+  } catch (e) {}
+}
+
+async function crypto() {
+  try {
+    const [b, g] = await Promise.all([bitget('BTCUSDT'), bgb()]);
+    if (b) paint('r-btc', b.p, b.r, 1, {status: '비트겟 · 10배', right: nf(b.lo, 0) + ' – ' + nf(b.hi, 0)});
+    if (g) paint('r-bgb', g.p, g.r, 4, {status: '현물', right: nf(g.lo, 4) + ' – ' + nf(g.hi, 4)});
     const t = new Date();
     document.getElementById('stamp').textContent =
       t.toLocaleDateString('ko-KR') + '  ' +
-      String(t.getHours()).padStart(2, '0') + ':' +
-      String(t.getMinutes()).padStart(2, '0') + ':' +
+      String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') + ':' +
       String(t.getSeconds()).padStart(2, '0') + ' KST';
-  } catch (err) {
+  } catch (e) {
     document.getElementById('stamp').textContent = '연결 재시도 중';
   }
 }
 
-tick();
-setInterval(() => { if (!document.hidden) tick(); }, 2000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+function slow() {
+  futures('ES%3DF', 'r-es');
+  setTimeout(() => futures('NQ%3DF', 'r-nq'), 1200);
+  setTimeout(naver, 2400);
+}
+
+crypto(); slow();
+setInterval(() => { if (!document.hidden) crypto(); }, 2500);
+setInterval(() => { if (!document.hidden) slow(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { crypto(); slow(); } });
 </script>
 </body>
 </html>
