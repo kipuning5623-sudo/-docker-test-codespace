@@ -230,10 +230,12 @@ function drawPos() {
   $('margin_krw').textContent = '투입 ' + won(pos.margin);
   if (closing && closing.price) {
     const tp = pos.side === 'short' ? (pos.entry - closing.price) : (closing.price - pos.entry);
-    const tpPnl = tp * pos.size;
+    const tpSize = closing.size || pos.size;
+    const tpPnl = tp * tpSize;
     $('tpprice').textContent = nf(closing.price, 1);
     $('tpprice').style.color = 'var(--mint)';
-    $('tpprice_krw').textContent = '되돌아오는 돈 ' + won(pos.margin + tpPnl);
+    $('tpprice_krw').textContent = (tpSize < pos.size ? nf(tpSize, 4) + '/' + nf(pos.size, 4) + ' · ' : '')
+      + '되돌아오는 돈 ' + won(pos.margin + tpPnl);
   } else {
     $('tpprice').textContent = '없음';
     $('tpprice').style.color = 'var(--dim)';
