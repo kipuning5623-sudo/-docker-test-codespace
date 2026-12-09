@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>비트겟 선물 관전</title>
+<style>
+  :root {
+    --bg: #0b0f14; --panel: #121a24; --panel2: #172230; --line: #1e2b3a;
+    --text: #e9f0f8; --dim: #7f8fa3; --mint: #35d6a4; --red: #ff5d5d; --amber: #ffb648;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center;
+    padding: 18px 16px calc(28px + env(safe-area-inset-bottom)); }
+  .wrap { width: 100%; max-width: 440px; }
+
+  .watchbar { width: 100%; background: #202b38; color: #ffd27a; text-align: center;
+    font-size: 11.5px; letter-spacing: .2px; padding: 7px 10px; border-radius: 10px; margin-bottom: 14px; }
+
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .label { font-size: 12px; color: var(--dim); letter-spacing: .3px; }
+  .live { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--dim); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); animation: pulse 1.8s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+
+  .price { font-size: 44px; font-weight: 800; letter-spacing: -1px; line-height: 1.05;
+    font-variant-numeric: tabular-nums; margin-top: 6px; }
+  .price .cur { font-size: 22px; color: var(--dim); margin-right: 3px; font-weight: 600; }
+  .sub { display: flex; gap: 10px; align-items: baseline; margin-top: 4px; }
+  .chg { font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .krw { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+    padding: 12px 14px; margin-top: 14px; }
+  .chartcard { padding: 10px 10px 8px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+  .tabs button { flex: 1; background: transparent; border: 1px solid transparent; color: var(--dim);
+    font: inherit; font-size: 12px; padding: 5px 0; border-radius: 8px; cursor: pointer; }
+  .tabs button.on { background: var(--panel2); color: var(--text); border-color: var(--line); }
+  #chart { width: 100%; height: 230px; display: block; }
+  .foot2 { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); margin-top: 4px; }
+
+  .poshead { display: flex; justify-content: space-between; align-items: flex-start; }
+  .sidetag { font-size: 13px; font-weight: 800; letter-spacing: .4px; }
+  .sidetag.short { color: var(--red); }
+  .sidetag.long { color: var(--mint); }
+  .possize { font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .pnl { font-size: 20px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+  .pnlsub { font-size: 12.5px; font-weight: 700; text-align: right; color: var(--dim); }
+  .pnlkrw { font-size: 11.5px; color: var(--dim); text-align: right; margin-top: 2px; }
+
+  .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 10px; margin-top: 11px; }
+  .kv span { display: block; font-size: 11px; color: var(--dim); }
+  .kv b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .kv .krw2 { font-size: 10.5px; color: #8fd8c0; margin-top: 1px; }
+
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .btn { border: 0; border-radius: 14px; padding: 16px 0; font: inherit; font-size: 16px;
+    font-weight: 800; letter-spacing: .4px; pointer-events: none; opacity: .35; filter: grayscale(.35); }
+  .btn.long { background: var(--mint); color: #06231a; }
+  .btn.short { background: var(--red); color: #fff; }
+  .note { text-align: center; font-size: 11px; color: var(--dim); margin-top: 14px; line-height: 1.7; }
+
+  .empty { text-align: center; padding: 18px 0 8px; color: var(--dim); font-size: 13.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="watchbar">관전 화면 · 보기만 됩니다 · 조작은 주인만</div>
+
+  <header>
+    <div class="label">Bitget · BTCUSDT 선물</div>
+    <div class="live"><span class="dot" id="dot"></span><span id="stamp">연결 중</span></div>
+  </header>
+
+  <div class="price"><span class="cur">$</span><span id="price">—</span></div>
+  <div class="sub">
+    <span class="chg" id="chg">&nbsp;</span>
+    <span class="krw" id="pricekrw">—</span>
+  </div>
+
+  <div class="card chartcard">
+    <div class="tabs" id="tabs">
+      <button data-g="5m" class="on">5분</button>
+      <button data-g="15m">15분</button>
+      <button data-g="1h">1시간</button>
+      <button data-g="4h">4시간</button>
+      <button data-g="1D">일</button>
+    </div>
+    <svg id="chart" viewBox="0 0 320 230" preserveAspectRatio="none"></svg>
+    <div class="foot2"><span id="range">—</span><span id="lastbar"></span></div>
+  </div>
+
+  <div class="card" id="poscard">
+    <div id="posbody">
+      <div class="poshead">
+        <div>
+          <div class="sidetag" id="sidetag">—</div>
+          <div class="possize" id="possize">—</div>
+        </div>
+        <div>
+          <div class="pnl" id="pnl">—</div>
+          <div class="pnlsub" id="pnlpct">—</div>
+          <div class="pnlkrw" id="pnlkrw"></div>
+        </div>
+      </div>
+      <div class="kv">
+        <div><span>진입가</span><b id="entry">—</b></div>
+        <div><span>청산가</span><b id="liq">—</b></div>
+        <div><span>증거금</span><b id="margin">—</b><div class="krw2" id="margin_krw"></div></div>
+        <div><span>익절 지정가</span><b id="tpprice">—</b><div class="krw2" id="tpprice_krw"></div></div>
+      </div>
+    </div>
+    <div class="empty" id="posnone" style="display:none">지금은 잡고 있는 포지션이 없어요</div>
+  </div>
+
+  <div class="btns">
+    <button class="btn long">롱 진입</button>
+    <button class="btn short">숏 진입</button>
+  </div>
+
+  <div class="note">가격·차트·손익 실시간 · 포지션은 거래할 때마다 자동 갱신<br>이 화면에선 아무것도 주문되지 않습니다</div>
+</div>
+
+<script>
+const API = 'https://api.bitget.com/api/v2/mix/market';
+const Q = 'symbol=BTCUSDT&productType=USDT-FUTURES';
+const $ = id => document.getElementById(id);
+const nf = (v, d) => Number(v).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+
+let price = null, chg24 = null, candles = [], gran = '5m';
+let pos = null, closing = null, rate = 1350, equity = null, avail = null;
+
+const won = v => Math.round(v * rate).toLocaleString('ko-KR') + '원';
+
+async function tick() {
+  try {
+    const r = await fetch(API + '/ticker?' + Q, {cache: 'no-store'});
+    const j = await r.json();
+    const d = (j.data || [])[0];
+    if (!d) return;
+    price = Number(d.lastPr);
+    chg24 = Number(d.change24h) * 100;
+    drawAll();
+    $('stamp').textContent = new Date().toTimeString().slice(0, 8);
+    $('dot').style.background = 'var(--mint)';
+  } catch (e) {
+    $('dot').style.background = 'var(--red)';
+  }
+}
+
+async function bars() {
+  const g = {'5m': '5m', '15m': '15m', '1h': '1H', '4h': '4H', '1D': '1D'}[gran] || '5m';
+  try {
+    const r = await fetch(API + '/candles?' + Q + '&granularity=' + g + '&limit=80', {cache: 'no-store'});
+    const j = await r.json();
+    const out = (j.data || []).map(c => ({t: +c[0], o: +c[1], h: +c[2], l: +c[3], c: +c[4]}))
+      .filter(x => !isNaN(x.c)).sort((a, b) => a.t - b.t);
+    if (out.length) { candles = out; drawChart(); }
+  } catch (e) {}
+}
+
+async function loadPos() {
+  try {
+    const r = await fetch('./position.json?ts=' + Date.now(), {cache: 'no-store'});
+    const j = await r.json();
+    if (j) {
+      pos = j.position || null;
+      closing = j.closing || null;
+      if (j.usdt_krw) rate = Number(j.usdt_krw);
+      equity = j.equity != null ? Number(j.equity) : null;
+      avail = j.available != null ? Number(j.available) : null;
+      drawPos();
+    }
+  } catch (e) {}
+}
+
+async function loadRate() {
+  try {
+    const r = await fetch('https://api.upbit.com/v1/ticker?markets=KRW-USDT', {cache: 'no-store'});
+    const j = await r.json();
+    const d = (j.data || j || [])[0];
+    if (d && d.trade_price) { rate = Number(d.trade_price); drawPos(); }
+  } catch (e) {}
+}
+
+function drawAll() {
+  if (price == null) return;
+  $('price').textContent = nf(price, 1);
+  if (chg24 != null) {
+    const up = chg24 >= 0;
+    $('chg').textContent = (up ? '▲ +' : '▼ ') + nf(chg24, 2) + '%  ·  24h';
+    $('chg').style.color = up ? 'var(--mint)' : 'var(--red)';
+  }
+  $('pricekrw').textContent = won(price) + '  (1 USDT = ' + Math.round(rate).toLocaleString('ko-KR') + '원)';
+  drawPos();
+  drawChart();
+}
+
+function pnlOf() {
+  if (!pos || price == null) return null;
+  const d = pos.side === 'short' ? pos.entry - price : price - pos.entry;
+  return d * pos.size;
+}
+
+function drawPos() {
+  if (!pos) {
+    $('posbody').style.display = 'none';
+    $('posnone').style.display = 'block';
+    return;
+  }
+  $('posbody').style.display = 'block';
+  $('posnone').style.display = 'none';
+  $('sidetag').textContent = (pos.side === 'short' ? 'SHORT · 숏' : 'LONG · 롱');
+  $('sidetag').className = 'sidetag ' + pos.side;
+  $('possize').textContent = nf(pos.size, 4) + ' BTC';
+  const p = pnlOf();
+  if (p != null) {
+    $('pnl').textContent = (p >= 0 ? '+' : '') + nf(p, 2) + ' USDT';
+    $('pnl').style.color = p >= 0 ? 'var(--mint)' : 'var(--red)';
+    $('pnlpct').textContent = (p >= 0 ? '+' : '') + nf(p / pos.margin * 100, 2) + '%';
+    $('pnlpct').style.color = p >= 0 ? 'var(--mint)' : 'var(--red)';
+    $('pnlkrw').textContent = (p >= 0 ? '+' : '') + won(p) + ' · 지금 청산 시 ' + won(pos.margin + p);
+  }
+  $('entry').textContent = nf(pos.entry, 1);
+  $('liq').textContent = nf(pos.liq, 0);
+  $('margin').textContent = '$' + nf(pos.margin, 0);
+  $('margin_krw').textContent = '투입 ' + won(pos.margin);
+  if (closing && closing.price) {
+    const tp = pos.side === 'short' ? (pos.entry - closing.price) : (closing.price - pos.entry);
+    const tpPnl = tp * pos.size;
+    $('tpprice').textContent = nf(closing.price, 1);
+    $('tpprice').style.color = 'var(--mint)';
+    $('tpprice_krw').textContent = '되돌아오는 돈 ' + won(pos.margin + tpPnl);
+  } else {
+    $('tpprice').textContent = '없음';
+    $('tpprice').style.color = 'var(--dim)';
+    $('tpprice_krw').textContent = '';
+  }
+}
+
+function drawChart() {
+  const svg = $('chart');
+  if (!svg) return;
+  if (!candles.length) return;
+  const W = 320, H = 230, pad = 6;
+  let hi = -Infinity, lo = Infinity;
+  for (const c of candles) { if (c.h > hi) hi = c.h; if (c.l < lo) lo = c.l; }
+  if (pos && pos.entry) { hi = Math.max(hi, pos.entry); lo = Math.min(lo, pos.entry); }
+  if (closing && closing.price) { hi = Math.max(hi, closing.price); lo = Math.min(lo, closing.price); }
+  if (price) { hi = Math.max(hi, price); lo = Math.min(lo, price); }
+  const gap = (hi - lo) * 0.06 || 1;
+  hi += gap; lo -= gap;
+  const y = v => (H - pad - ((v - lo) / (hi - lo)) * (H - pad * 2)).toFixed(1);
+  const n = candles.length;
+  const step = (W - 2) / n;
+  const bw = Math.max(1.2, step * 0.6);
+  let s = '';
+  candles.forEach((c, i) => {
+    const x = 1 + i * step + step / 2;
+    const col = c.c >= c.o ? 'var(--mint)' : 'var(--red)';
+    s += '<line x1="' + x.toFixed(1) + '" y1="' + y(c.h) + '" x2="' + x.toFixed(1) + '" y2="' + y(c.l)
+      + '" stroke="' + col + '" stroke-width="1" vector-effect="non-scaling-stroke"/>';
+    const top = Math.min(+y(c.o), +y(c.c));
+    const hgt = Math.max(1, Math.abs(+y(c.o) - +y(c.c)));
+    s += '<rect x="' + (x - bw / 2).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + bw.toFixed(1)
+      + '" height="' + hgt.toFixed(1) + '" fill="' + col + '"/>';
+  });
+  // 다무스 파동 되돌림 구간
+  let swHi = -Infinity, swLo = Infinity, swHiI = 0, swLoI = 0;
+  candles.forEach((c, i) => {
+    if (c.h > swHi) { swHi = c.h; swHiI = i; }
+    if (c.l < swLo) { swLo = c.l; swLoI = i; }
+  });
+  const swUp = swLoI < swHiI;
+  const swR = swHi - swLo;
+  if (swR > 0) {
+    const at = r => swUp ? swHi - swR * r / 100 : swLo + swR * r / 100;
+    const band = (a, b, col, op) => {
+      const ya = +y(at(a)), yb = +y(at(b));
+      return '<rect x="0" y="' + Math.min(ya, yb).toFixed(1) + '" width="' + W + '" height="'
+        + Math.abs(yb - ya).toFixed(1) + '" fill="' + col + '" opacity="' + op + '"/>';
+    };
+    s += band(14.6, 23.6, '#ff5b5b', .16);
+    s += band(76.4, 85.4, '#5b8cff', .16);
+    [[14.6, '#ff8a8a'], [23.6, '#ff8a8a'], [38.2, '#9aa0a6'], [50, '#c8ccd2'],
+     [76.4, '#8fb0ff'], [85.4, '#8fb0ff']].forEach(([r, col]) => {
+      const ly = +y(at(r));
+      s += '<line x1="0" y1="' + ly.toFixed(1) + '" x2="' + W + '" y2="' + ly.toFixed(1)
+        + '" stroke="' + col + '" stroke-width="1" opacity=".4" vector-effect="non-scaling-stroke"/>';
+    });
+  }
+  if (pos && pos.entry) {
+    s += '<line x1="0" y1="' + y(pos.entry) + '" x2="' + W + '" y2="' + y(pos.entry)
+      + '" stroke="#ffb648" stroke-width="1" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>';
+    s += '<text x="2" y="' + (+y(pos.entry) - 2) + '" font-size="8" fill="#ffb648">진입 ' + nf(pos.entry, 0) + '</text>';
+  }
+  if (closing && closing.price) {
+    s += '<line x1="0" y1="' + y(closing.price) + '" x2="' + W + '" y2="' + y(closing.price)
+      + '" stroke="var(--mint)" stroke-width="1.2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>';
+    s += '<text x="' + (W - 52) + '" y="' + (+y(closing.price) + 8) + '" font-size="8" fill="var(--mint)">익절 ' + nf(closing.price, 0) + '</text>';
+  }
+  if (price) {
+    const py = +y(price);
+    s += '<line x1="0" y1="' + py.toFixed(1) + '" x2="' + W + '" y2="' + py.toFixed(1)
+      + '" stroke="var(--text)" stroke-width="1" stroke-dasharray="2 3" opacity=".3" vector-effect="non-scaling-stroke"/>';
+    s += '<circle cx="' + (W - 2) + '" cy="' + py.toFixed(1) + '" r="2" fill="var(--text)" opacity=".5"/>';
+  }
+  svg.innerHTML = s;
+  $('range').textContent = nf(lo, 0) + ' – ' + nf(hi, 0);
+  $('lastbar').textContent = n + '봉 · ' + gran;
+}
+
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  [...document.querySelectorAll('#tabs button')].forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  gran = b.dataset.g;
+  bars();
+});
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); bars(); loadPos(); } });
+
+tick(); bars(); loadPos(); loadRate();
+setInterval(() => { if (!document.hidden) tick(); }, 2000);
+setInterval(() => { if (!document.hidden) bars(); }, 10000);
+setInterval(() => { if (!document.hidden) loadPos(); }, 60000);
+setInterval(() => { if (!document.hidden) loadRate(); }, 120000);
+</script>
+</body>
+</html>
