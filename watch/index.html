@@ -93,6 +93,13 @@
     <div class="foot2"><span id="range">—</span><span id="lastbar"></span></div>
   </div>
 
+  <div class="card" id="acctcard">
+    <div class="kv" style="margin-top:0">
+      <div><span>총 자산</span><b id="equity">—</b><div class="krw2" id="equity_krw"></div></div>
+      <div><span>가용 잔고</span><b id="avail">—</b><div class="krw2" id="avail_krw"></div></div>
+    </div>
+  </div>
+
   <div class="card" id="poscard">
     <div id="posbody">
       <div class="poshead">
@@ -206,6 +213,14 @@ function pnlOf() {
 }
 
 function drawPos() {
+  const pnlLive = pnlOf();
+  if (avail != null) {
+    const eq = pos ? avail + pos.margin + (pnlLive || 0) : (equity != null ? equity : avail);
+    $('equity').textContent = '$' + nf(eq, 2);
+    $('equity_krw').textContent = won(eq);
+    $('avail').textContent = '$' + nf(avail, 2);
+    $('avail_krw').textContent = won(avail);
+  }
   if (!pos) {
     $('posbody').style.display = 'none';
     $('posnone').style.display = 'block';
@@ -216,8 +231,7 @@ function drawPos() {
   $('sidetag').textContent = (pos.side === 'short' ? 'SHORT · 숏' : 'LONG · 롱');
   $('sidetag').className = 'sidetag ' + pos.side;
   $('possize').textContent = nf(pos.size, 4) + ' BTC';
-  const p = pnlOf();
-  if (p != null) {
+  const p = pnlOf();  if (p != null) {
     $('pnl').textContent = (p >= 0 ? '+' : '') + nf(p, 2) + ' USDT';
     $('pnl').style.color = p >= 0 ? 'var(--mint)' : 'var(--red)';
     $('pnlpct').textContent = (p >= 0 ? '+' : '') + nf(p / pos.margin * 100, 2) + '%';
