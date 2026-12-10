@@ -1,9 +1,9 @@
 {
- "ts": 1796905085,
- "usdt_krw": 1350.0,
- "equity": 3800.85844724,
+ "ts": 1796905268,
+ "usdt_krw": 1349.0,
+ "equity": 3797.80379724,
  "available": 3053.48229724,
- "price": 48194.0,
+ "price": 48206.7,
  "position": {
   "side": "short",
   "size": 0.1535,
@@ -12,5 +12,8 @@
   "margin": 740.46865,
   "leverage": 10.0
  },
- "closing": null
+ "closing": {
+  "price": 42000.0,
+  "size": 0.1535
+ }
 }
