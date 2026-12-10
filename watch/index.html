@@ -155,6 +155,9 @@ const Q = 'symbol=BTCUSDT&productType=USDT-FUTURES';
 const $ = id => document.getElementById(id);
 const nf = (v, d) => Number(v).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
 
+const LEVEL = 58000;          // 일봉 3번 근처 저항선
+const LEVEL_LABEL = '$58,000 · 3번 근처';
+
 let price = null, chg24 = null, candles = [], gran = '5m';
 let pos = null, closing = null, rate = 1350, equity = null, avail = null;
 
@@ -287,7 +290,20 @@ function drawChart() {
   if (price) { hi = Math.max(hi, price); lo = Math.min(lo, price); }
   const gap = (hi - lo) * 0.06 || 1;
   hi += gap; lo -= gap;
-  const y = v => (H - pad - ((v - lo) / (hi - lo)) * (H - pad * 2)).toFixed(1);
+  // $58,000 기준선: 차트 범위를 크게 벗어나면 위/아래 띠에 따로 그려 캔들이 찌그러지지 않게 함
+  let offTop = false, offBot = false;
+  const span0 = hi - lo;
+  if (LEVEL > hi) {
+    if (LEVEL - hi <= span0 * 0.3) hi = LEVEL + span0 * 0.05;
+    else offTop = true;
+  } else if (LEVEL < lo) {
+    if (lo - LEVEL <= span0 * 0.3) lo = LEVEL - span0 * 0.05;
+    else offBot = true;
+  }
+  const strip = 20;
+  const ptop = pad + (offTop ? strip : 0);
+  const pbot = H - pad - (offBot ? strip : 0);
+  const y = v => (pbot - ((v - lo) / (hi - lo)) * (pbot - ptop)).toFixed(1);
   const n = candles.length;
   const step = (W - 2) / n;
   const bw = Math.max(1.2, step * 0.6);
@@ -326,6 +342,16 @@ function drawChart() {
         + '" stroke="' + col + '" stroke-width="1" opacity=".4" vector-effect="non-scaling-stroke"/>';
     });
   }
+  // $58,000 기준선 (일봉 3번 근처 저항)
+  if (offTop || offBot) {
+    s += '<line x1="0" y1="' + (offTop ? ptop : pbot).toFixed(1) + '" x2="' + W + '" y2="' + (offTop ? ptop : pbot).toFixed(1)
+      + '" stroke="#ffd24a" stroke-width="1" opacity=".18" stroke-dasharray="1 4" vector-effect="non-scaling-stroke"/>';
+  }
+  const lvlY = offTop ? pad + 6 : offBot ? H - pad - 6 : +y(LEVEL);
+  s += '<line x1="0" y1="' + lvlY.toFixed(1) + '" x2="' + W + '" y2="' + lvlY.toFixed(1)
+    + '" stroke="#ffd24a" stroke-width="1.2" stroke-dasharray="5 3" opacity=".9" vector-effect="non-scaling-stroke"/>';
+  s += '<text x="2" y="' + (offTop ? lvlY + 9 : offBot ? lvlY - 4 : lvlY - 3).toFixed(1) + '" font-size="8" font-weight="700" fill="#ffd24a">'
+    + LEVEL_LABEL + (offTop ? ' ▲' : offBot ? ' ▼' : '') + '</text>';
   if (pos && pos.entry) {
     s += '<line x1="0" y1="' + y(pos.entry) + '" x2="' + W + '" y2="' + y(pos.entry)
       + '" stroke="#ffb648" stroke-width="1" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>';
@@ -343,7 +369,7 @@ function drawChart() {
     s += '<circle cx="' + (W - 2) + '" cy="' + py.toFixed(1) + '" r="2" fill="var(--text)" opacity=".5"/>';
   }
   svg.innerHTML = s;
-  $('range').textContent = nf(lo, 0) + ' – ' + nf(hi, 0);
+  $('range').textContent = nf(lo, 0) + ' – ' + nf(hi, 0) + (offTop ? '  ↑58,000' : offBot ? '  ↓58,000' : '');
   $('lastbar').textContent = n + '봉 · ' + gran;
 }
 
