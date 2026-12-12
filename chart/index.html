@@ -323,6 +323,8 @@
     var d = new Date(time * 1000);
     var y = d.getUTCFullYear(), mo = d.getUTCMonth() + 1, da = d.getUTCDate();
     var hh = d.getUTCHours(), mi = d.getUTCMinutes();
+    // 자정 봉에 '월' 표시가 붙는 경우가 있어, 1일이 아니면 '일'로 바로잡음
+    if (type === 1 && da !== 1) type = 2;
     if (type === 0) return y + '년';
     if (type === 1) return mo + '월';
     if (type === 2) return da + '일';
