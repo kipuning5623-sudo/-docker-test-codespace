@@ -209,7 +209,7 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var state = { g: '5m', price: null, chg: null, rate: 1350, lines: [], data: [], includeLines: false, bars: 170 };
-  var chart = null, series = null, lineObjs = {}, msgTimer = null;
+  var chart = null, series = null, lineObjs = {}, msgTimer = null, lastRange = null, rangeGuard = 0;
 
   function num(v) { return Number(v); }
   function fmt(v, d) {
@@ -316,7 +316,19 @@
     var el = $('chart');
     if (!chart || !el) return;
     var w = el.clientWidth, h = el.clientHeight;
-    if (w > 0 && h > 0) chart.applyOptions({ width: Math.floor(w), height: Math.floor(h) });
+    if (w <= 0 || h <= 0) return;
+    chart.applyOptions({ width: Math.floor(w), height: Math.floor(h) });
+    // 처음 불러온 직후 레이아웃 크기가 바뀌면 화면 범위를 다시 맞춤
+    if (lastRange && Date.now() < rangeGuard) chart.timeScale().setVisibleLogicalRange(lastRange);
+  }
+
+  function applyRange() {
+    if (!chart || !state.data.length) return;
+    var n = state.data.length;
+    var bars = Math.min(n, state.bars);
+    lastRange = { from: Math.max(0, n - bars), to: n - 1 + 4 };
+    chart.timeScale().setVisibleLogicalRange(lastRange);
+    rangeGuard = Date.now() + 2500;
   }
 
   function tickMark(time, type) {
@@ -518,9 +530,7 @@
       chart.timeScale().applyOptions({ timeVisible: g !== '1D' });
       series.applyOptions({ autoscaleInfoProvider: autoProvider() });
       series.setData(list);
-      var n = list.length;
-      var bars = Math.min(n, state.bars);
-      chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - bars), to: n - 1 + 4 });
+      applyRange();
       rebuildLines();
       hideMsg();
     } catch (e) {
