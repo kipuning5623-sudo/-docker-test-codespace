@@ -279,7 +279,6 @@
         timeVisible: true,
         secondsVisible: false,
         rightOffset: 6,
-        barSpacing: 6,
         minBarSpacing: 0.4,
         tickMarkFormatter: tickMark
       },
@@ -328,7 +327,7 @@
     var bars = Math.min(n, state.bars);
     lastRange = { from: Math.max(0, n - bars), to: n - 1 + 4 };
     chart.timeScale().setVisibleLogicalRange(lastRange);
-    rangeGuard = Date.now() + 2500;
+    rangeGuard = Date.now() + 4000;
   }
 
   function tickMark(time, type) {
@@ -365,10 +364,9 @@
 
   function refreshScale() {
     if (!chart || !state.data.length) return;
-    var vr = chart.timeScale().getVisibleLogicalRange();
     series.applyOptions({ autoscaleInfoProvider: autoProvider() });
     series.setData(state.data);
-    if (vr) chart.timeScale().setVisibleLogicalRange(vr);
+    if (lastRange && Date.now() < rangeGuard) chart.timeScale().setVisibleLogicalRange(lastRange);
   }
 
   /* ---------- 수평선 ---------- */
