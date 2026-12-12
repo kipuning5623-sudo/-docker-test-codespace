@@ -331,7 +331,8 @@
   function applyRange() {
     if (!chart || !state.data.length) return;
     var n = state.data.length;
-    var bars = Math.min(n, state.bars);
+    var narrow = $('chart').clientWidth < 700;
+    var bars = Math.min(n, narrow ? 90 : state.bars);
     lastRange = { from: Math.max(0, n - bars), to: n - 1 + 4 };
     chart.timeScale().setVisibleLogicalRange(lastRange);
     rangeGuard = Date.now() + 4000;
