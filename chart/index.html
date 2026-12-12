@@ -158,29 +158,29 @@
   <main class="chartwrap">
     <div id="chart"></div>
     <div class="msg" id="msg">차트를 불러오는 중이에요</div>
+    <aside class="panel" id="panel">
+      <div class="phead">
+        <div>
+          <b>요소별 수평선</b>
+          <span class="sub">체크로 켜고 끄기 · 이름과 가격은 눌러서 바로 수정</span>
+        </div>
+        <button class="xbtn" id="panelClose">닫기</button>
+      </div>
+      <div class="plist" id="plist"></div>
+      <form class="padd" id="addform">
+        <input type="text" id="fname" placeholder="이름" maxlength="20" autocomplete="off">
+        <input type="number" id="fprice" placeholder="가격" step="0.1" inputmode="decimal">
+        <input type="color" id="fcolor" value="#38bdf8" title="색상">
+        <label class="dash"><input type="checkbox" id="fdash">점선</label>
+        <button type="submit">추가</button>
+      </form>
+      <div class="pfoot">
+        <button id="fitBtn">먼 선까지 모두 맞추기</button>
+        <button id="resetBtn">기본값 복원</button>
+      </div>
+    </aside>
   </main>
 
-  <aside class="panel" id="panel">
-    <div class="phead">
-      <div>
-        <b>요소별 수평선</b>
-        <span class="sub">체크로 켜고 끄기 · 이름과 가격은 눌러서 바로 수정</span>
-      </div>
-      <button class="xbtn" id="panelClose">닫기</button>
-    </div>
-    <div class="plist" id="plist"></div>
-    <form class="padd" id="addform">
-      <input type="text" id="fname" placeholder="이름" maxlength="20" autocomplete="off">
-      <input type="number" id="fprice" placeholder="가격" step="0.1" inputmode="decimal">
-      <input type="color" id="fcolor" value="#38bdf8" title="색상">
-      <label class="dash"><input type="checkbox" id="fdash">점선</label>
-      <button type="submit">추가</button>
-    </form>
-    <div class="pfoot">
-      <button id="fitBtn">먼 선까지 모두 맞추기</button>
-      <button id="resetBtn">기본값 복원</button>
-    </div>
-  </aside>
 </div>
 
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
