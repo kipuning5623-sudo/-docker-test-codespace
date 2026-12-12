@@ -698,6 +698,18 @@
     setInterval(tickAll, 3000);
     setInterval(function () { if (!document.hidden) loadData(); }, 120000);
     setInterval(function () { if (!document.hidden) rateTick(); }, 300000);
+
+    window.btcChartInfo = function () {
+      return {
+        timeframe: state.g,
+        barsTarget: state.bars,
+        candles: state.data.length,
+        visible: chart ? chart.timeScale().getVisibleLogicalRange() : null,
+        width: $('chart').clientWidth,
+        height: $('chart').clientHeight,
+        lines: state.lines.length
+      };
+    };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
