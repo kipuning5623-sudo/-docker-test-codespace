@@ -209,7 +209,7 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var state = { g: '5m', price: null, chg: null, rate: 1350, lines: [], data: [], includeLines: false, bars: 170 };
-  var chart = null, series = null, lineObjs = {}, msgTimer = null, resetArm = 0;
+  var chart = null, series = null, lineObjs = {}, msgTimer = null;
 
   function num(v) { return Number(v); }
   function fmt(v, d) {
@@ -647,23 +647,7 @@
     });
 
     $('resetBtn').addEventListener('click', function () {
-      var b = $('resetBtn');
-      var now = Date.now();
-      if (now - resetArm > 3000) {
-        resetArm = now;
-        b.classList.add('warn');
-        b.textContent = '한 번 더 누르면 복원';
-        setTimeout(function () {
-          if (Date.now() - resetArm >= 3000) {
-            b.classList.remove('warn');
-            b.textContent = '기본값 복원';
-          }
-        }, 3200);
-        return;
-      }
-      resetArm = 0;
-      b.classList.remove('warn');
-      b.textContent = '기본값 복원';
+      if (!window.confirm('기본값으로 되돌릴까요?\n직접 추가하거나 고친 선은 사라져요.')) return;
       state.lines = DEFAULTS.map(function (x) { return Object.assign({}, x); });
       saveLines(); renderRows(); rebuildLines();
     });
