@@ -208,6 +208,13 @@
   ];
 
   var $ = function (id) { return document.getElementById(id); };
+  window.__chartErrors = [];
+  window.addEventListener('error', function (e) {
+    window.__chartErrors.push(String(e.message || e.type));
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    window.__chartErrors.push('promise: ' + String(e.reason));
+  });
   var state = { g: '5m', price: null, chg: null, rate: 1350, lines: [], data: [], includeLines: false, bars: 170 };
   var chart = null, series = null, lineObjs = {}, msgTimer = null, lastRange = null, rangeGuard = 0;
 
@@ -707,7 +714,10 @@
         visible: chart ? chart.timeScale().getVisibleLogicalRange() : null,
         width: $('chart').clientWidth,
         height: $('chart').clientHeight,
-        lines: state.lines.length
+        lines: state.lines.length,
+        scroll: chart ? chart.options().handleScroll : null,
+        scale: chart ? chart.options().handleScale : null,
+        errors: window.__chartErrors
       };
     };
   }
