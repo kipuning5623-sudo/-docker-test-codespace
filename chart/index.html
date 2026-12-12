@@ -177,7 +177,7 @@
       <button type="submit">추가</button>
     </form>
     <div class="pfoot">
-      <button id="fitBtn">선까지 화면에 맞추기</button>
+      <button id="fitBtn">먼 선까지 모두 맞추기</button>
       <button id="resetBtn">기본값 복원</button>
     </div>
   </aside>
@@ -333,14 +333,30 @@
 
   function autoProvider() {
     return function (original) {
-      var res = original();
-      if (!res || !state.includeLines) return res;
-      var act = state.lines.filter(function (l) { return l.on && isFinite(l.price); });
+      const res = original();
+      if (!res) return res;
+      const act = state.lines.filter(function (l) { return l.on && isFinite(l.price); });
       if (!act.length) return res;
-      var lo = res.priceRange.minValue, hi = res.priceRange.maxValue;
-      act.forEach(function (l) { if (l.price < lo) lo = l.price; if (l.price > hi) hi = l.price; });
+      let lo = res.priceRange.minValue, hi = res.priceRange.maxValue;
+      const span = Math.max(hi - lo, 1e-9);
+      // 기본: 캔들 범위 바로 옆의 선까지만 같이 보여줌. 켜면 모든 선을 다 담음
+      const pad = state.includeLines ? Infinity : span * 0.5;
+      act.forEach(function (l) {
+        if (l.price < lo - pad || l.price > hi + pad) return;
+        if (l.price < lo) lo = l.price;
+        if (l.price > hi) hi = l.price;
+      });
+      if (lo === res.priceRange.minValue && hi === res.priceRange.maxValue) return res;
       return { priceRange: { minValue: lo, maxValue: hi }, margins: res.margins };
     };
+  }
+
+  function refreshScale() {
+    if (!chart || !state.data.length) return;
+    var vr = chart.timeScale().getVisibleLogicalRange();
+    series.applyOptions({ autoscaleInfoProvider: autoProvider() });
+    series.setData(state.data);
+    if (vr) chart.timeScale().setVisibleLogicalRange(vr);
   }
 
   /* ---------- 수평선 ---------- */
@@ -363,6 +379,7 @@
       });
     });
     $('lineCount').textContent = state.lines.filter(function (l) { return l.on; }).length;
+    refreshScale();
   }
 
   /* ---------- 패널 목록 ---------- */
@@ -561,14 +578,6 @@
     $('panelBtn').classList.toggle('on', open);
   }
 
-  function redrawWithScale() {
-    var vr = chart.timeScale().getVisibleLogicalRange();
-    series.applyOptions({ autoscaleInfoProvider: autoProvider() });
-    series.setData(state.data);
-    if (vr) chart.timeScale().setVisibleLogicalRange(vr);
-    rebuildLines();
-  }
-
   function bind() {
     $('tfs').addEventListener('click', function (e) {
       var b = e.target.closest('button');
@@ -662,8 +671,8 @@
     $('fitBtn').addEventListener('click', function () {
       state.includeLines = !state.includeLines;
       $('fitBtn').classList.toggle('on', state.includeLines);
-      $('fitBtn').textContent = state.includeLines ? '선까지 맞춘 상태 · 해제' : '선까지 화면에 맞추기';
-      if (state.data.length) redrawWithScale();
+      $('fitBtn').textContent = state.includeLines ? '모든 선 표시 중 · 해제' : '먼 선까지 모두 맞추기';
+      refreshScale();
     });
 
     document.addEventListener('visibilitychange', function () {
