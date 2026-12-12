@@ -337,16 +337,22 @@
     rangeGuard = Date.now() + 4000;
   }
 
-  function tickMark(time) {
+  function tickMark(time, type) {
     var d = new Date(time * 1000);
     var y = d.getUTCFullYear(), mo = d.getUTCMonth() + 1, da = d.getUTCDate();
     var hh = d.getUTCHours(), mi = d.getUTCMinutes();
+    var out;
     if (state.g === '1D') {
-      if (da === 1) return mo === 1 ? y + '년' : mo + '월';
-      return da + '일';
+      out = (da === 1) ? (mo === 1 ? y + '년' : mo + '월') : da + '일';
+    } else if (hh === 0 && mi === 0) {
+      out = (da === 1) ? mo + '월' : da + '일';
+    } else {
+      out = pad2(hh) + ':' + pad2(mi);
     }
-    if (hh === 0 && mi === 0) return da === 1 ? mo + '월' : da + '일';
-    return pad2(hh) + ':' + pad2(mi);
+    if (window.__ticks && window.__ticks.length < 200) {
+      window.__ticks.push([time, type, state.g, y + '-' + mo + '-' + da, hh + ':' + mi, out]);
+    }
+    return out;
   }
 
   function autoProvider() {
