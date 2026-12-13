@@ -75,6 +75,12 @@
     box-shadow:0 1px 8px rgba(0,0,0,.5);}
   .pl b{font-weight:800; margin-right:4px; opacity:.9; font-size:10.5px; vertical-align:1px;}
   .pl.gold{font-size:12.5px; font-weight:800; border-width:1.5px; background:rgba(45,34,6,.88);}
+  /* 파동선 라벨(오른쪽 열) */
+  .plw{position:absolute; transform:translateY(-50%); font-size:10px; font-weight:700; letter-spacing:-.2px;
+    padding:1px 5px; border-radius:4px; white-space:nowrap; line-height:1.45; opacity:.92;
+    background:rgba(9,14,19,.72); border:1px solid var(--c); color:var(--c);
+    font-variant-numeric:tabular-nums; text-shadow:0 1px 2px rgba(0,0,0,.7);}
+  .plw.anchor{font-weight:800; background:rgba(12,18,26,.86);}
   .msg{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center;
     font-size:13px; color:var(--dim); padding:20px; background:rgba(11,15,20,.55); pointer-events:none; z-index:8;}
   .msg.hide{display:none;}
@@ -201,6 +207,7 @@
     .pl{font-size:10.5px; padding:1px 5px;}
     .pl b{font-size:9.5px; margin-right:3px;}
     .pl.gold{font-size:11px;}
+    .plw{font-size:9.5px; padding:0 4px;}
     .badge{padding:3px 8px 4px;}
     .badge .bl{font-size:12px;}
     .badge .bl b{font-size:13px;}
@@ -237,6 +244,7 @@
           <button data-g="1D">일봉</button>
         </div>
         <button class="pbtn icon" id="fsBtn" title="전체화면">⛶</button>
+        <button class="pbtn" id="waveBtn" title="다무스 파동선 켜기/끄기">파동 <b id="waveCount">↑</b></button>
         <button class="pbtn" id="panelBtn">선 목록 <b id="lineCount">0</b></button>
       </div>
     </div>
@@ -266,12 +274,13 @@
     <aside class="panel" id="panel">
       <div class="phead">
         <div>
-          <b>감자 · 리테스트 선</b>
+          <b>감자 · 리테스트 · 파동 선</b>
           <span class="sub">터치되면 감자는 자동으로 지워지고, 새 봉이 생기면 새 감자가 붙어요</span>
         </div>
         <button class="xbtn" id="panelClose">닫기</button>
       </div>
       <div class="plist" id="plist">
+        <section id="secWave"></section>
         <section id="secRetest"></section>
         <section id="secSop"></section>
         <section id="secManual"></section>
@@ -323,13 +332,14 @@
     cfg: { windowHours: 96, includeOpen: false },
     retest: null, retestManual: null, retestOn: true,
     manual: [],
-    includeAll: false
+    includeAll: false,
+    waveOn: true, waveMode: 'view', wave: null
   };
 
   var chart = null, series = null;
-  var sopObjs = {}, retestObj = null, manualObjs = {}, lineObjs = {};
+  var sopObjs = {}, retestObj = null, manualObjs = {}, lineObjs = {}, waveObjs = {};
   var msgTimer = null, lastRange = null, rangeGuard = 0;
-  var paintQueued = false, booted = false, loadedG = null, sopSig = '';
+  var paintQueued = false, booted = false, loadedG = null, sopSig = '', waveSig = '';
 
   function num(v) { return Number(v); }
   function fmt(v, d) {
@@ -360,6 +370,8 @@
       state.cfg.includeOpen = !!raw.includeOpen;
       state.retestOn = raw.retestOn !== false;
       state.retestManual = (isFinite(Number(raw.retestManual)) && Number(raw.retestManual) > 0) ? Number(raw.retestManual) : null;
+      state.waveOn = raw.waveOn !== false;
+      if (raw.waveMode === 'recent' || raw.waveMode === 'view') state.waveMode = raw.waveMode;
       if (raw.hidden && typeof raw.hidden === 'object') state.hidden = raw.hidden;
     }
   }
@@ -371,6 +383,8 @@
         includeOpen: state.cfg.includeOpen,
         retestOn: state.retestOn,
         retestManual: state.retestManual,
+        waveOn: state.waveOn,
+        waveMode: state.waveMode,
         hidden: state.hidden
       }));
     } catch (e) {}
@@ -457,7 +471,7 @@
     ro.observe(el);
     resize();
 
-    chart.timeScale().subscribeVisibleLogicalRangeChange(function () { queuePaint(); });
+    chart.timeScale().subscribeVisibleLogicalRangeChange(function () { queuePaint(); queueWave(260); });
     return true;
   }
 
@@ -526,6 +540,7 @@
     visibleSop().forEach(function (l) { out.push(l.price); });
     if (state.retestOn && retestPrice() != null) out.push(retestPrice());
     state.manual.forEach(function (l) { if (l.on) out.push(l.price); });
+    if (state.waveOn && state.wave) { out.push(state.wave.lo); out.push(state.wave.hi); }
     return out;
   }
 
@@ -627,10 +642,161 @@
     queuePaint();
   }
 
+  /* ---------- 다무스 파동 ---------- */
+  var WAVE_LEVELS = [
+    { r: 0,     tag: '낙동강', zone: '',       color: '#a78bfa', w: 2 },
+    { r: 0.146, tag: '1번',   zone: '레드존', color: '#f9a8d4', w: 1 },
+    { r: 0.236, tag: '2번',   zone: '레드존', color: '#f472b6', w: 1 },
+    { r: 0.382, tag: '3번',   zone: '',       color: '#7dd3fc', w: 1 },
+    { r: 0.5,   tag: '5번',   zone: '중심',   color: '#cbd5e1', w: 1 },
+    { r: 0.618, tag: '6번',   zone: '',       color: '#c4b5fd', w: 1 },
+    { r: 0.764, tag: '7번',   zone: '블루존', color: '#93c5fd', w: 1 },
+    { r: 0.854, tag: '8번',   zone: '블루존', color: '#60a5fa', w: 1 },
+    { r: 1,     tag: '고점',  zone: '',       color: '#94a3b8', w: 2 }
+  ];
+
+  /* 보이는 봉 범위의 고점·저점으로 파동 다리 */
+  function legFromWindow(from, to) {
+    var d = state.data;
+    if (!d.length || to <= from) return null;
+    from = Math.max(0, from);
+    to = Math.min(d.length - 1, to);
+    var hi = -Infinity, lo = Infinity, iHi = -1, iLo = -1;
+    for (var i = from; i <= to; i++) {
+      if (d[i].high > hi) { hi = d[i].high; iHi = i; }
+      if (d[i].low < lo) { lo = d[i].low; iLo = i; }
+    }
+    if (!isFinite(hi) || !isFinite(lo) || hi <= lo || iHi < 0 || iLo < 0) return null;
+    return { hi: hi, lo: lo, iHi: iHi, iLo: iLo, from: from, to: to,
+      dir: iLo < iHi ? 'up' : 'down', src: 'view' };
+  }
+
+  /* 지그재그로 스윙 피벗 추출 */
+  function zigzag(d, from, to, pct) {
+    var piv = [];
+    var dir = 0, hi = d[from].high, lo = d[from].low, iHi = from, iLo = from;
+    for (var i = from; i <= to; i++) {
+      var c = d[i];
+      if (dir >= 0 && c.high >= hi) { hi = c.high; iHi = i; }
+      if (dir <= 0 && c.low <= lo) { lo = c.low; iLo = i; }
+      if (dir >= 0 && dir !== 0 && c.low <= hi * (1 - pct)) {
+        piv.push({ i: iHi, price: hi, kind: 'H' });
+        dir = -1; lo = c.low; iLo = i;
+        continue;
+      }
+      if (dir <= 0 && dir !== 0 && c.high >= lo * (1 + pct)) {
+        piv.push({ i: iLo, price: lo, kind: 'L' });
+        dir = 1; hi = c.high; iHi = i;
+        continue;
+      }
+      if (dir === 0) {
+        if (c.high >= lo * (1 + pct)) { dir = 1; hi = c.high; iHi = i; }
+        else if (c.low <= hi * (1 - pct)) { dir = -1; lo = c.low; iLo = i; }
+      }
+    }
+    return { piv: piv, dir: dir, hi: hi, lo: lo, iHi: iHi, iLo: iLo };
+  }
+
+  /* 지금 진행 중인 파동 다리(마지막 피벗 → 현재 극단) */
+  function legFromRecent() {
+    var d = state.data, n = d.length;
+    var span = state.g === '1D' ? 200 : 150;
+    var from = Math.max(0, n - span), to = n - 1;
+    if (to - from < 12) return null;
+    var pct = state.g === '1m' ? 0.004 : state.g === '5m' ? 0.005
+      : state.g === '15m' ? 0.006 : state.g === '1H' ? 0.008 : 0.012;
+    var z = zigzag(d, from, to, pct);
+    var p = z.piv.length ? z.piv[z.piv.length - 1] : null;
+    var leg = null;
+    if (p && p.kind === 'H') leg = { hi: p.price, iHi: p.i, lo: z.lo, iLo: z.iLo, dir: 'down' };
+    else if (p && p.kind === 'L') leg = { hi: z.hi, iHi: z.iHi, lo: p.price, iLo: p.i, dir: 'up' };
+    if (!leg || leg.iHi === leg.iLo) return null;
+    if (!(leg.hi > leg.lo) || (leg.hi - leg.lo) < leg.lo * 0.003) return null;
+    leg.from = from; leg.to = to; leg.src = 'recent';
+    return leg;
+  }
+
+  function recomputeWave() {
+    if (!state.data.length || !chart) { state.wave = null; return ''; }
+    var leg = state.waveMode === 'recent' ? legFromRecent() : null;
+    if (!leg) {
+      var n = state.data.length, from = 0, to = n - 1;
+      var vr = chart.timeScale().getVisibleLogicalRange();
+      if (vr && isFinite(vr.from) && isFinite(vr.to)) {
+        from = Math.max(0, Math.floor(vr.from));
+        to = Math.min(n - 1, Math.ceil(vr.to));
+      }
+      if (to - from < 6) { from = Math.max(0, n - (state.g === '1D' ? 90 : 60)); to = n - 1; }
+      leg = legFromWindow(from, to);
+    }
+    if (!leg) { state.wave = null; return ''; }
+    var swing = leg.hi - leg.lo;
+    var levels = WAVE_LEVELS.map(function (L) {
+      var price = leg.dir === 'up' ? leg.lo + swing * L.r : leg.hi - swing * L.r;
+      var tag = L.r === 1 ? (leg.dir === 'up' ? '고점' : '저점') : L.tag;
+      return {
+        r: L.r, pct: Math.round(L.r * 1000) / 10, tag: tag, zone: L.zone,
+        color: L.color, w: L.w, price: price
+      };
+    });
+    state.wave = {
+      dir: leg.dir, hi: leg.hi, lo: leg.lo, iHi: leg.iHi, iLo: leg.iLo,
+      from: leg.from, to: leg.to, src: leg.src, levels: levels
+    };
+    return [state.g, leg.dir, Math.round(leg.hi * 10), Math.round(leg.lo * 10), leg.iHi, leg.iLo].join('|');
+  }
+
+  function paintWaveBtn() {
+    var btn = $('waveBtn'), b = $('waveCount');
+    if (btn) btn.classList.toggle('on', state.waveOn);
+    if (!b) return;
+    if (!state.waveOn) { b.textContent = '·'; b.style.background = '#3a4c5e'; b.style.color = '#9fb3c6'; return; }
+    b.textContent = state.wave ? (state.wave.dir === 'up' ? '↑' : '↓') : '–';
+    b.style.background = state.wave && state.wave.dir === 'down' ? '#f9a8d4' : '#7dd3fc';
+    b.style.color = '#0b0f14';
+  }
+
+  function rebuildWaveLines() {
+    if (!series) return;
+    var LWC = window.LightweightCharts;
+    clearGroup(waveObjs);
+    if (state.waveOn && state.wave) {
+      state.wave.levels.forEach(function (L) {
+        waveObjs[String(L.r)] = series.createPriceLine({
+          price: L.price,
+          color: L.color,
+          lineWidth: L.w,
+          lineStyle: LWC.LineStyle.Dotted,
+          axisLabelVisible: false,
+          title: ''
+        });
+      });
+    }
+    paintWaveBtn();
+    queuePaint();
+  }
+
+  function updateWave(force) {
+    var sig = recomputeWave();
+    if (!force && sig === waveSig) { paintWaveBtn(); return; }
+    waveSig = sig;
+    rebuildWaveLines();
+    if (force) refreshScale();
+    paintLabels();
+    renderPanel();
+  }
+
+  var waveTimer = null;
+  function queueWave(ms) {
+    if (waveTimer) clearTimeout(waveTimer);
+    waveTimer = setTimeout(function () { waveTimer = null; updateWave(false); }, ms == null ? 220 : ms);
+  }
+
   function rebuildAllLines() {
     rebuildSopLines();
     rebuildRetestLine();
     rebuildManualLines();
+    rebuildWaveLines();
     refreshScale();
   }
 
@@ -684,7 +850,34 @@
       html += '<div class="' + cls + '" style="top:' + Math.round(y) + 'px;--c:' + col + '">'
         + '<b>' + esc(it.text) + '</b>$' + fmt(it.price, it.price >= 1000 ? 0 : 2) + '</div>';
     });
-    box.innerHTML = html;
+
+    /* 파동 라벨은 가격축 바로 왼쪽 열에 따로 쌓음 */
+    var whtml = '';
+    if (state.waveOn && state.wave) {
+      var psW = 58;
+      try { psW = Math.round(chart.priceScale('right').width() || 58); } catch (e) {}
+      var narrow = ($('chart').clientWidth || 0) < 640;
+      var wgap = narrow ? 12 : 14, wprev = -999;
+      var witems = [];
+      state.wave.levels.forEach(function (L) {
+        var y = series.priceToCoordinate(L.price);
+        if (y == null) return;
+        witems.push({ y: y, L: L });
+      });
+      witems.sort(function (a, b) { return a.y - b.y; });
+      witems.forEach(function (it) {
+        var y = it.y;
+        if (y < -6 || y > h + 6) return;
+        if (y < wprev + wgap) y = wprev + wgap;
+        if (y > h - 3) return;
+        wprev = y;
+        var txt = it.L.tag + ' ' + it.L.pct + '%';
+        if (!narrow) txt += ' $' + fmt(it.L.price, it.L.price >= 1000 ? 0 : 2);
+        whtml += '<div class="plw' + (it.L.w > 1 ? ' anchor' : '') + '" style="top:' + Math.round(y)
+          + 'px;right:' + (psW + 4) + 'px;--c:' + it.L.color + '">' + esc(txt) + '</div>';
+      });
+    }
+    box.innerHTML = html + whtml;
   }
 
   /* ---------- 상단 표시 ---------- */
@@ -822,6 +1015,7 @@
       series.setData(list);
       if (loadedG !== g) { applyRange(); loadedG = g; }
       else if (lastRange) chart.timeScale().setVisibleLogicalRange(lastRange);
+      waveSig = recomputeWave();
       rebuildAllLines();
       hideMsg();
     } catch (e) {
@@ -844,6 +1038,7 @@
       });
       if (state.data.length > 3000) state.data = state.data.slice(-1500);
       queuePaint();
+      queueWave(600);
     } catch (e) {}
   }
 
@@ -1129,8 +1324,45 @@
       }).join('');
   }
 
+  function waveHtml() {
+    var modeHtml = '<div class="cfg">'
+      + '<div class="seg" data-seg="wave">'
+      + '<button type="button" data-wm="view" class="' + (state.waveMode === 'view' ? 'on' : '') + '">화면 범위</button>'
+      + '<button type="button" data-wm="recent" class="' + (state.waveMode === 'recent' ? 'on' : '') + '">최근 파동</button>'
+      + '</div>'
+      + '<label><input type="checkbox" id="waveChk" ' + (state.waveOn ? 'checked' : '') + '>차트에 표시</label>'
+      + '</div>';
+    var w = state.wave;
+    if (!w) {
+      return '<div class="sech"><b>다무스 파동</b><span>봉을 불러오면 자동으로 잡아요</span></div>' + modeHtml;
+    }
+    var up = w.dir === 'up';
+    var startP = up ? w.lo : w.hi, endP = up ? w.hi : w.lo;
+    var rows = w.levels.map(function (L) {
+      var d = distInfo(L.price);
+      return '<div class="row' + (state.waveOn ? '' : ' off') + '" data-kind="wave" data-r="' + L.r + '" style="--c:' + L.color + '">'
+        + '<span class="sw"></span>'
+        + '<span class="lb" style="flex:0 0 46px;width:46px">' + esc(L.tag) + '</span>'
+        + '<span class="nm" style="text-align:right">' + esc(String(L.pct)) + '%'
+        + (L.zone ? ' <span style="color:#7d8fa3;font-weight:600">' + esc(L.zone) + '</span>' : '') + '</span>'
+        + '<span class="nm" style="flex:0 0 76px;width:76px;text-align:right;font-variant-numeric:tabular-nums">$'
+        + fmt(L.price, L.price >= 1000 ? 1 : 2) + '</span>'
+        + '<span class="dt ' + d.cls + '">' + d.txt + '</span>'
+        + '</div>';
+    }).join('');
+    return '<div class="sech"><b>다무스 파동 <i>' + (up ? '↑' : '↓') + '</i></b>'
+      + '<span>' + (up ? '저점 먼저 · 상승 파동' : '고점 먼저 · 하락 파동') + '</span></div>'
+      + modeHtml
+      + '<div class="mini">0% <b>$' + fmt(startP, startP >= 1000 ? 0 : 2) + '</b> → 100% <b>$'
+      + fmt(endP, endP >= 1000 ? 0 : 2) + '</b> · 폭 <b>$' + fmt(w.hi - w.lo, 1) + '</b> ('
+      + fmt((w.hi - w.lo) / w.lo * 100, 2) + '%) · <b>'
+      + (w.src === 'recent' ? '최근 파동' : '화면 범위') + '</b></div>'
+      + rows;
+  }
+
   function renderPanel() {
     var scroll = $('plist').scrollTop;
+    $('secWave').innerHTML = waveHtml();
     $('secRetest').innerHTML = retestHtml();
     $('secSop').innerHTML = sopHtml();
     $('secManual').innerHTML = manualHtml();
@@ -1147,14 +1379,21 @@
       var kind = row.getAttribute('data-kind');
       var price = null;
       if (kind === 'retest') price = retestPrice();
+      else if (kind === 'wave') {
+        var wr = row.getAttribute('data-r');
+        if (state.wave) {
+          for (var wi = 0; wi < state.wave.levels.length; wi++) {
+            if (String(state.wave.levels[wi].r) === wr) { price = state.wave.levels[wi].price; break; }
+          }
+        }
+      }
       else if (kind === 'sop') {
         var id = row.getAttribute('data-id');
         for (var j = 0; j < state.sop.length; j++) if (state.sop[j].id === id) { price = state.sop[j].price; break; }
       } else {
         var mid = row.getAttribute('data-id');
         for (var k = 0; k < state.manual.length; k++) if (state.manual[k].id === mid) { price = state.manual[k].price; break; }
-      }
-      if (price == null) continue;
+      }      if (price == null) continue;
       var d = distInfo(price);
       cell.textContent = d.txt;
       cell.className = 'dt ' + d.cls;
@@ -1206,6 +1445,13 @@
     $('panelClose').addEventListener('click', function () { openPanel(false); });
     $('sopBadge').addEventListener('click', function () { openPanel(true); });
     $('retestBadge').addEventListener('click', function () { openPanel(true); });
+    $('waveBtn').addEventListener('click', function () {
+      state.waveOn = !state.waveOn;
+      saveCfg();
+      waveSig = '';
+      updateWave(true);
+      toast(state.waveOn ? '파동선 켬' : '파동선 끔', '');
+    });
 
     $('zoomIn').addEventListener('click', function (e) { e.preventDefault(); zoomBy(0.7); });
     $('zoomOut').addEventListener('click', function (e) { e.preventDefault(); zoomBy(1.42); });
@@ -1318,6 +1564,16 @@
         return;
       }
 
+      var wseg = e.target.closest('[data-seg="wave"] button');
+      if (wseg) {
+        state.waveMode = wseg.getAttribute('data-wm') === 'recent' ? 'recent' : 'view';
+        saveCfg();
+        waveSig = '';
+        updateWave(true);
+        toast(state.waveMode === 'recent' ? '최근 파동 기준' : '화면 고점·저점 기준', '');
+        return;
+      }
+
       if (e.target.id === 'sopRefresh') {
         toast('감자를 다시 계산하는 중', '');
         refreshSop();
@@ -1339,6 +1595,12 @@
         state.cfg.includeOpen = e.target.checked;
         saveCfg();
         recompute();
+      }
+      if (e.target.id === 'waveChk') {
+        state.waveOn = e.target.checked;
+        saveCfg();
+        waveSig = '';
+        updateWave(true);
       }
     });
 
@@ -1365,12 +1627,14 @@
       try { localStorage.removeItem(KEY_CFG); localStorage.removeItem(KEY_MANUAL); } catch (e) {}
       state.hidden = {}; state.touched = {}; state.manual = [];
       state.retestManual = null; state.retestOn = true;
+      state.waveOn = true; state.waveMode = 'view';
       state.cfg = { windowHours: 96, includeOpen: false };
       saveCfg(); saveManual();
       sopSig = '';
       state.quiet = true;
       if (state.hourly.length) applySop(computeSop(state.hourly));
       state.quiet = false;
+      waveSig = recomputeWave();
       rebuildAllLines();
       renderPanel();
       paintBadges();
@@ -1418,6 +1682,7 @@
     if (!buildChart()) return;
     renderPanel();
     paintBadges();
+    paintWaveBtn();
     bind();
 
     paintTop();
@@ -1447,6 +1712,15 @@
           return { id: l.id, price: Math.round(l.price * 10) / 10, side: l.side, on: !state.hidden[l.id] && !state.touched[l.id] };
         }),
         retest: state.retest ? { price: Math.round(state.retest.price * 100) / 100, source: state.retest.source } : null,
+        wave: state.wave ? {
+          on: state.waveOn, mode: state.waveMode, dir: state.wave.dir, src: state.wave.src,
+          hi: Math.round(state.wave.hi * 10) / 10, lo: Math.round(state.wave.lo * 10) / 10,
+          iHi: state.wave.iHi, iLo: state.wave.iLo,
+          levels: state.wave.levels.map(function (L) {
+            return { pct: L.pct, tag: L.tag, price: Math.round(L.price * 10) / 10 };
+          })
+        } : null,
+        waveLabels: document.querySelectorAll('#ovl .plw').length,
         visible: chart ? chart.timeScale().getVisibleLogicalRange() : null,
         retestManual: state.retestManual,
         labels: document.querySelectorAll('#ovl .pl').length,
