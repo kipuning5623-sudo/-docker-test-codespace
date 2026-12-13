@@ -797,7 +797,15 @@
     rebuildWaveLines();
     if (force) refreshScale();
     paintLabels();
-    renderPanel();
+    if (!panelBusy()) renderPanel();
+  }
+
+  /* 패널이 닫혔거나 입력 중이면 다시 그리지 않는다(칸에 치던 값 보존) */
+  function panelBusy() {
+    var p = $('panel');
+    if (!p || !p.classList.contains('open')) return true;
+    var a = document.activeElement;
+    return !!(a && p.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
   }
 
   var waveTimer = null;
@@ -1034,7 +1042,7 @@
       else if (lastRange) chart.timeScale().setVisibleLogicalRange(lastRange);
       waveSig = recomputeWave();
       rebuildAllLines();
-      renderPanel();
+      if (!panelBusy()) renderPanel();
       hideMsg();
       var gNow = g;
       setTimeout(function () { if (state.g === gNow) updateWave(false); }, 450);
@@ -1452,6 +1460,7 @@
     $('panel').classList.toggle('open', open);
     $('panelBtn').classList.toggle('on', open);
     $('app').classList.toggle('panel-open', open);
+    if (open) { renderPanel(); paintLabels(); }
   }
 
   function bind() {
