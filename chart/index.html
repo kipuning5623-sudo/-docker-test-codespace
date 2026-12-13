@@ -997,19 +997,33 @@
     setWaveDir(order[(i + 1) % order.length]);
   }
 
+  /* 파동선 시리즈를 없앤다(끌 때). LWC에서 빈 데이터로 두는 것보다 안전하다. */
+  function dropWaveSeries() {
+    if (!waveSeries) return;
+    waveSeries.forEach(function (s) { try { chart.removeSeries(s); } catch (e) {} });
+    waveSeries = null;
+  }
+
   function rebuildWaveLines() {
+    if (!chart) return;
+    if (!state.waveOn || !state.wave || !state.wave.steps) {
+      dropWaveSeries();
+      paintWaveBtn();
+      queuePaint();
+      return;
+    }
     var ss = ensureWaveSeries();
     if (!ss) return;
-    var w = state.waveOn ? state.wave : null;
+    var w = state.wave;
     for (var k = 0; k < ss.length; k++) {
-      var L = (w && w.levels && w.levels[k]) ? w.levels[k] : WAVE_LEVELS[k];
+      var L = (w.levels && w.levels[k]) ? w.levels[k] : WAVE_LEVELS[k];
       try {
         ss[k].applyOptions({
           color: L.color,
           lineWidth: L.w,
           lineStyle: (L.r === 0 || L.r === 1) ? 0 : 1
         });
-        ss[k].setData((w && w.steps && w.steps[k]) ? w.steps[k] : []);
+        ss[k].setData(w.steps[k] || []);
       } catch (e) {}
     }
     paintWaveBtn();
