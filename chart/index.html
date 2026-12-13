@@ -1484,8 +1484,8 @@
   /* 리테스트 값은 일봉이 갈리는 09:00 KST에 바뀐다. 그 시각부터 지금까지
      리테스트 가격을 고가·저가 사이로 한 번이라도 지나갔으면 '체크완료'. */
   function retestDayStartMs() {
-    var kst = Date.now() + 9 * 3600 * 1000;
-    return Math.floor(kst / DAY) * DAY - 9 * 3600 * 1000;   // 원본(UTC) ms로 환산한 09:00 KST
+    /* 원본(UTC) ms에서 00:00 UTC = 09:00 KST다. 바이낸스·업비트 일봉이 갈리는 그 시각부터 센다. */
+    return utcDayStart(Date.now());
   }
 
   /* 화면에 떠 있는 동안의 현재가 고가·저가(2.5초마다 갱신) */
