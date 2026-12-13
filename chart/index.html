@@ -727,7 +727,13 @@
         from = Math.max(0, Math.floor(vr.from));
         to = Math.min(n - 1, Math.ceil(vr.to));
       }
-      if (to - from < 6) { from = Math.max(0, n - (state.g === '1D' ? 90 : 60)); to = n - 1; }
+      if (to - from + 1 < 24) {
+        var mid = (from + to) / 2;
+        var need = Math.min(n, 24);
+        from = Math.max(0, Math.round(mid - need / 2));
+        to = Math.min(n - 1, from + need - 1);
+        from = Math.max(0, to - need + 1);
+      }
       leg = legFromWindow(from, to);
     }
     if (!leg) { state.wave = null; return ''; }
@@ -748,7 +754,7 @@
       dir: leg.dir, hi: leg.hi, lo: leg.lo, iHi: leg.iHi, iLo: leg.iLo,
       from: leg.from, to: leg.to, src: leg.src, levels: levels
     };
-    return [state.g, leg.dir, Math.round(leg.hi * 10), Math.round(leg.lo * 10), leg.iHi, leg.iLo].join('|');
+    return [state.g, leg.dir, Math.round(leg.hi * 10), Math.round(leg.lo * 10), leg.iHi, leg.iLo, leg.from, leg.to].join('|');
   }
 
   function paintWaveBtn() {
@@ -1361,7 +1367,7 @@
       + '<div class="mini">0% <b>$' + fmt(startP, startP >= 1000 ? 0 : 2) + '</b> → 100% <b>$'
       + fmt(endP, endP >= 1000 ? 0 : 2) + '</b> · 폭 <b>$' + fmt(w.hi - w.lo, 1) + '</b> ('
       + fmt((w.hi - w.lo) / w.lo * 100, 2) + '%) · <b>'
-      + (w.src === 'recent' ? '최근 파동' : '화면 범위') + '</b></div>'
+      + (w.src === 'recent' ? '최근 파동' : '화면 범위 ' + (w.to - w.from + 1) + '봉') + '</b></div>'
       + rows;
   }
 
@@ -1720,7 +1726,8 @@
         wave: state.wave ? {
           on: state.waveOn, mode: state.waveMode, dir: state.wave.dir, src: state.wave.src,
           hi: Math.round(state.wave.hi * 10) / 10, lo: Math.round(state.wave.lo * 10) / 10,
-          iHi: state.wave.iHi, iLo: state.wave.iLo,
+          iHi: state.wave.iHi, iLo: state.wave.iLo, from: state.wave.from, to: state.wave.to,
+          bars: state.wave.to - state.wave.from + 1,
           levels: state.wave.levels.map(function (L) {
             return { pct: L.pct, tag: L.tag, price: Math.round(L.price * 10) / 10 };
           })
