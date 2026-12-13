@@ -876,6 +876,7 @@
         witems.push({ y: y, L: L });
       });
       witems.sort(function (a, b) { return a.y - b.y; });
+      var zoomTop = h - (narrow ? 158 : 176), zoomBot = h - 26;
       witems.forEach(function (it) {
         var y = it.y;
         if (y < -6 || y > h + 6) return;
@@ -884,8 +885,10 @@
         wprev = y;
         var txt = it.L.tag + ' ' + it.L.pct + '%';
         if (!narrow) txt += ' $' + fmt(it.L.price, it.L.price >= 1000 ? 0 : 2);
+        /* 확대·축소 버튼과 겹치는 자리는 라벨을 왼쪽으로 비켜 놓는다 */
+        var shift = (y > zoomTop && y < zoomBot) ? (narrow ? 58 : 46) : 0;
         whtml += '<div class="plw' + (it.L.w > 1 ? ' anchor' : '') + '" style="top:' + Math.round(y)
-          + 'px;right:' + (psW + 4) + 'px;--c:' + it.L.color + '">' + esc(txt) + '</div>';
+          + 'px;right:' + (psW + 4 + shift) + 'px;--c:' + it.L.color + '">' + esc(txt) + '</div>';
       });
     }
     box.innerHTML = html + whtml;
