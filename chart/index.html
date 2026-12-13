@@ -722,6 +722,7 @@
     if (!leg) {
       var n = state.data.length, from = 0, to = n - 1;
       var vr = chart.timeScale().getVisibleLogicalRange();
+      if (!vr && lastRange) vr = lastRange;
       if (vr && isFinite(vr.from) && isFinite(vr.to)) {
         from = Math.max(0, Math.floor(vr.from));
         to = Math.min(n - 1, Math.ceil(vr.to));
@@ -731,9 +732,13 @@
     }
     if (!leg) { state.wave = null; return ''; }
     var swing = leg.hi - leg.lo;
+    /* 다무스 파동: 방향과 상관없이 0%(낙동강)는 저점, 100%는 고점.
+       레드존(1~2번)은 저점 바로 위, 블루존(7~8번)은 고점 바로 아래에 놓인다. */
     var levels = WAVE_LEVELS.map(function (L) {
-      var price = leg.dir === 'up' ? leg.lo + swing * L.r : leg.hi - swing * L.r;
-      var tag = L.r === 1 ? (leg.dir === 'up' ? '고점' : '저점') : L.tag;
+      var price = leg.lo + swing * L.r;
+      var tag = L.tag;
+      if (L.r === 0) tag = '낙동강';
+      else if (L.r === 1) tag = '고점';
       return {
         r: L.r, pct: Math.round(L.r * 1000) / 10, tag: tag, zone: L.zone,
         color: L.color, w: L.w, price: price
@@ -1337,7 +1342,7 @@
       return '<div class="sech"><b>다무스 파동</b><span>봉을 불러오면 자동으로 잡아요</span></div>' + modeHtml;
     }
     var up = w.dir === 'up';
-    var startP = up ? w.lo : w.hi, endP = up ? w.hi : w.lo;
+    var startP = w.lo, endP = w.hi;
     var rows = w.levels.map(function (L) {
       var d = distInfo(L.price);
       return '<div class="row' + (state.waveOn ? '' : ' off') + '" data-kind="wave" data-r="' + L.r + '" style="--c:' + L.color + '">'
