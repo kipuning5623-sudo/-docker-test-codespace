@@ -346,7 +346,8 @@
   };
 
   var chart = null, series = null;
-  var sopObjs = {}, retestObj = null, manualObjs = {}, lineObjs = {}, waveObjs = {};
+  var sopObjs = {}, retestObj = null, manualObjs = {}, lineObjs = {};
+  var waveSeries = null;   // 계단식 파동선 9개(LineSeries)
   var msgTimer = null, lastRange = null, rangeGuard = 0;
   var paintQueued = false, booted = false, loadedG = null, sopSig = '', waveSig = '';
 
@@ -530,6 +531,40 @@
     rangeGuard = Date.now() + 4000;
   }
 
+  /* 보이는 구간을 눈금 몇 개로 나누는지로 눈금 간격(초)을 어림한다 */
+  function tickStepSec() {
+    if (!chart || state.data.length < 2) return 0;
+    var d = state.data, n = d.length;
+    var iv = (d[n - 1].time - d[0].time) / (n - 1);
+    if (!(iv > 0)) return 0;
+    var vr = chart.timeScale().getVisibleLogicalRange();
+    if (!vr) return 0;
+    var span = Math.abs(vr.to - vr.from) * iv;
+    var w = 600;
+    try { w = ($('chart').clientWidth || 600) - (chart.priceScale('right').width() || 58); } catch (e) {}
+    var ticks = Math.max(2, Math.floor(w / 78));
+    return span / ticks;
+  }
+
+  /* 그 봉이 날짜가 바뀌는 첫 봉인지(축에 찍히는 시각 = KST로 옮긴 값 기준) */
+  function isDayFirstBar(t) {
+    var d = state.data, lo = 0, hi = d.length - 1;
+    if (!d.length) return false;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      if (d[mid].time === t) {
+        if (mid === 0) return true;
+        return Math.floor(d[mid].time / 86400) !== Math.floor(d[mid - 1].time / 86400);
+      }
+      if (d[mid].time < t) lo = mid + 1;
+      else hi = mid - 1;
+    }
+    return false;
+  }
+
+  /* X축 눈금: 날짜가 바뀌는 봉에는 '12/11'처럼 날짜를, 그 밖에는 '01:00'처럼 시각을 찍는다.
+     4시간봉처럼 하루 봉이 몇 개뿐인 타임프레임을 넓게 축소하면 눈금이 하루에 하나씩만
+     잡혀 '01:00'만 반복되던 문제가 여기서 사라진다. */
   function tickMark(time) {
     var d = new Date(time * 1000);
     var y = d.getUTCFullYear(), mo = d.getUTCMonth() + 1, da = d.getUTCDate();
@@ -538,7 +573,12 @@
       if (da === 1) return mo === 1 ? y + '년' : mo + '월';
       return da + '일';
     }
-    if (hh === 0 && mi === 0) return da === 1 ? mo + '월' : da + '일';
+    var step = tickStepSec();
+    if (isDayFirstBar(time) || step >= 20 * 3600) {
+      if (step >= 26 * 86400 && da <= 3) return mo + '월';
+      if (da === 1) return mo === 1 ? y + '년' : mo + '월';
+      return mo + '/' + da;
+    }
     return pad2(hh) + ':' + pad2(mi);
   }
 
@@ -827,97 +867,72 @@
     { r: 1,     tag: '고점',  zone: '',       color: '#94a3b8', w: 2 }
   ];
 
-  /* 보이는 봉 범위의 고점·저점으로 파동 다리 */
-  function legFromWindow(from, to) {
-    var d = state.data;
-    if (!d.length || to <= from) return null;
-    from = Math.max(0, from);
-    to = Math.min(d.length - 1, to);
-    var hi = -Infinity, lo = Infinity, iHi = -1, iLo = -1;
-    for (var i = from; i <= to; i++) {
-      if (d[i].high > hi) { hi = d[i].high; iHi = i; }
-      if (d[i].low < lo) { lo = d[i].low; iLo = i; }
-    }
-    if (!isFinite(hi) || !isFinite(lo) || hi <= lo || iHi < 0 || iLo < 0) return null;
-    return { hi: hi, lo: lo, iHi: iHi, iLo: iLo, from: from, to: to,
-      dir: iLo < iHi ? 'up' : 'down', src: 'view' };
+  /* ---------- 계단식 파동(다무스) ----------
+     캔들이 왼쪽에서 오른쪽으로 가면서 '최근 N봉' 창의 고점(TH)·저점(TL)이
+     갱신되거나 바뀌면, 그 봉부터 9개 파동선이 계단식(수평 → 수직 → 수평)으로 꺾인다.
+     선은 LineSeries + lineType=1(계단선)이라 줌·스크롤에서도 매끄럽고 선명하다. */
+  var WAVE_LOOKBACK = { '1m': 96, '5m': 96, '15m': 84, '1H': 48, '4H': 24, '1D': 20 };
+
+  /* 화면 설정(waveMode)에 따른 창 크기: 길게 = 기준 × 1.8, 짧게 = 기준 */
+  function waveLookback() {
+    var base = WAVE_LOOKBACK[state.g] || 48;
+    return state.waveMode === 'view' ? Math.round(base * 1.8) : base;
   }
 
-  /* 지그재그로 스윙 피벗 추출 */
-  function zigzag(d, from, to, pct) {
-    var piv = [];
-    var dir = 0, hi = d[from].high, lo = d[from].low, iHi = from, iLo = from;
-    for (var i = from; i <= to; i++) {
-      var c = d[i];
-      if (dir >= 0 && c.high >= hi) { hi = c.high; iHi = i; }
-      if (dir <= 0 && c.low <= lo) { lo = c.low; iLo = i; }
-      if (dir >= 0 && dir !== 0 && c.low <= hi * (1 - pct)) {
-        piv.push({ i: iHi, price: hi, kind: 'H' });
-        dir = -1; lo = c.low; iLo = i;
-        continue;
+  /* 봉마다 그 시점까지의 창 고점·저점 */
+  function waveLegs(N) {
+    var d = state.data, n = d.length, out = [];
+    for (var i = 0; i < n; i++) {
+      var s = i - N + 1;
+      if (s < 0) s = 0;
+      var hi = -Infinity, lo = Infinity, iHi = i, iLo = i;
+      for (var j = s; j <= i; j++) {
+        if (d[j].high > hi) { hi = d[j].high; iHi = j; }
+        if (d[j].low < lo) { lo = d[j].low; iLo = j; }
       }
-      if (dir <= 0 && dir !== 0 && c.high >= lo * (1 + pct)) {
-        piv.push({ i: iLo, price: lo, kind: 'L' });
-        dir = 1; hi = c.high; iHi = i;
-        continue;
-      }
-      if (dir === 0) {
-        if (c.high >= lo * (1 + pct)) { dir = 1; hi = c.high; iHi = i; }
-        else if (c.low <= hi * (1 - pct)) { dir = -1; lo = c.low; iLo = i; }
-      }
+      out.push({ hi: hi, lo: lo, iHi: iHi, iLo: iLo });
     }
-    return { piv: piv, dir: dir, hi: hi, lo: lo, iHi: iHi, iLo: iLo };
+    return out;
   }
 
-  /* 지금 진행 중인 파동 다리(마지막 피벗 → 현재 극단) */
-  function legFromRecent() {
-    var d = state.data, n = d.length;
-    var span = state.g === '1D' ? 200 : 150;
-    var from = Math.max(0, n - span), to = n - 1;
-    if (to - from < 12) return null;
-    var pct = state.g === '1m' ? 0.006 : state.g === '5m' ? 0.008
-      : state.g === '15m' ? 0.01 : state.g === '1H' ? 0.02 : state.g === '4H' ? 0.03 : 0.05;
-    var z = zigzag(d, from, to, pct);
-    var p = z.piv.length ? z.piv[z.piv.length - 1] : null;
-    var leg = null;
-    if (p && p.kind === 'H') leg = { hi: p.price, iHi: p.i, lo: z.lo, iLo: z.iLo, dir: 'down' };
-    else if (p && p.kind === 'L') leg = { hi: z.hi, iHi: z.iHi, lo: p.price, iLo: p.i, dir: 'up' };
-    if (!leg || leg.iHi === leg.iLo) return null;
-    if (!(leg.hi > leg.lo) || (leg.hi - leg.lo) < leg.lo * 0.003) return null;
-    leg.from = from; leg.to = to; leg.src = 'recent';
-    return leg;
+  /* 상승 파동: 0%(낙동강)=저점 → 100%=고점 / 하락 파동: 0%=고점 → 100%(낙동강)=저점 */
+  function waveLevelPrice(leg, dir, r) {
+    var swing = leg.hi - leg.lo;
+    return dir === 'down' ? leg.hi - swing * r : leg.lo + swing * r;
+  }
+
+  /* 파동선 9개를 그릴 계단선 시리즈(처음 한 번만 만든다) */
+  function ensureWaveSeries() {
+    if (waveSeries) return waveSeries;
+    if (!chart) return null;
+    waveSeries = WAVE_LEVELS.map(function (L) {
+      return chart.addLineSeries({
+        priceScaleId: 'right',
+        color: L.color,
+        lineWidth: L.w,
+        lineStyle: 1,               // 점선
+        lineType: 1,                // 1 = 계단선(수평 → 수직 → 수평)
+        lastValueVisible: false,
+        priceLineVisible: false,
+        crosshairMarkerVisible: false,
+        priceFormat: { type: 'price', precision: 1, minMove: 0.1 },
+        autoscaleInfoProvider: function () { return null; }
+      });
+    });
+    return waveSeries;
   }
 
   function recomputeWave() {
     if (!state.data.length || !chart) { state.wave = null; return ''; }
-    var leg = state.waveMode === 'recent' ? legFromRecent() : null;
-    if (!leg) {
-      var n = state.data.length, from = 0, to = n - 1;
-      var vr = chart.timeScale().getVisibleLogicalRange();
-      if (!vr && lastRange) vr = lastRange;
-      if (vr && isFinite(vr.from) && isFinite(vr.to)) {
-        from = Math.max(0, Math.floor(vr.from));
-        to = Math.min(n - 1, Math.ceil(vr.to));
-      }
-      if (to - from + 1 < 24) {
-        var mid = (from + to) / 2;
-        var need = Math.min(n, 24);
-        from = Math.max(0, Math.round(mid - need / 2));
-        to = Math.min(n - 1, from + need - 1);
-        from = Math.max(0, to - need + 1);
-      }
-      leg = legFromWindow(from, to);
-    }
-    if (!leg) { state.wave = null; return ''; }
-    var swing = leg.hi - leg.lo;
-    /* 방향: 자동이면 저점·고점이 먼저 나온 순서를 따르고, 아니면 사용자가 고정한 방향.
-       상승 파동: 0%(낙동강) = 저점 → 100% = 고점,
-       하락 파동: 0% = 고점 → 100%(낙동강) = 저점.
-       레드존(1~2번)은 시작한 자리 바로 옆, 블루존(7~8번)은 도착할 자리 바로 옆에 놓인다. */
-    var dir = (state.waveDir === 'up' || state.waveDir === 'down') ? state.waveDir : leg.dir;
+    var N = waveLookback();
+    var legs = waveLegs(N);
+    var last = legs[legs.length - 1];
+    if (!last || !(last.hi > last.lo)) { state.wave = null; return ''; }
+    /* 자동: 창 안에서 저점이 먼저 나오면 상승, 고점이 먼저 나오면 하락 */
+    var autoDir = last.iLo < last.iHi ? 'up' : 'down';
+    var dir = (state.waveDir === 'up' || state.waveDir === 'down') ? state.waveDir : autoDir;
     var down = dir === 'down';
     var levels = WAVE_LEVELS.map(function (L) {
-      var price = down ? leg.hi - swing * L.r : leg.lo + swing * L.r;
       var tag = L.tag, color = L.color;
       if (L.r === 0) {
         tag = down ? '고점' : '낙동강';
@@ -928,15 +943,29 @@
       }
       return {
         r: L.r, pct: Math.round(L.r * 1000) / 10, tag: tag, zone: L.zone,
-        color: color, w: L.w, price: price
+        color: color, w: L.w, price: waveLevelPrice(last, dir, L.r)
       };
     });
+    /* 봉마다의 계단선 값 9줄 */
+    var steps = WAVE_LEVELS.map(function () { return []; });
+    for (var i = 0; i < legs.length; i++) {
+      var g = legs[i];
+      if (!(g.hi > g.lo)) continue;
+      for (var k = 0; k < WAVE_LEVELS.length; k++) {
+        steps[k].push({
+          time: state.data[i].time,
+          value: Math.round(waveLevelPrice(g, dir, WAVE_LEVELS[k].r) * 100) / 100
+        });
+      }
+    }
     state.wave = {
-      dir: dir, dirMode: state.waveDir, legDir: leg.dir,
-      hi: leg.hi, lo: leg.lo, iHi: leg.iHi, iLo: leg.iLo,
-      from: leg.from, to: leg.to, src: leg.src, levels: levels
+      dir: dir, dirMode: state.waveDir, legDir: autoDir,
+      hi: last.hi, lo: last.lo, iHi: last.iHi, iLo: last.iLo,
+      from: 0, to: legs.length - 1, src: 'step', lookback: N,
+      levels: levels, steps: steps
     };
-    return [state.g, state.waveDir, dir, Math.round(leg.hi * 10), Math.round(leg.lo * 10), leg.iHi, leg.iLo, leg.from, leg.to].join('|');
+    return [state.g, state.waveMode, state.waveDir, dir, N, legs.length,
+      Math.round(last.hi * 10), Math.round(last.lo * 10), last.iHi, last.iLo].join('|');
   }
 
   function paintWaveBtn() {
@@ -970,20 +999,19 @@
   }
 
   function rebuildWaveLines() {
-    if (!series) return;
-    var LWC = window.LightweightCharts;
-    clearGroup(waveObjs);
-    if (state.waveOn && state.wave) {
-      state.wave.levels.forEach(function (L) {
-        waveObjs[String(L.r)] = series.createPriceLine({
-          price: L.price,
+    var ss = ensureWaveSeries();
+    if (!ss) return;
+    var w = state.waveOn ? state.wave : null;
+    for (var k = 0; k < ss.length; k++) {
+      var L = (w && w.levels && w.levels[k]) ? w.levels[k] : WAVE_LEVELS[k];
+      try {
+        ss[k].applyOptions({
           color: L.color,
           lineWidth: L.w,
-          lineStyle: LWC.LineStyle.Dotted,
-          axisLabelVisible: false,
-          title: ''
+          lineStyle: (L.r === 0 || L.r === 1) ? 0 : 1
         });
-      });
+        ss[k].setData((w && w.steps && w.steps[k]) ? w.steps[k] : []);
+      } catch (e) {}
     }
     paintWaveBtn();
     queuePaint();
@@ -1570,8 +1598,8 @@
   function waveHtml() {
     var modeHtml = '<div class="cfg">'
       + '<div class="seg" data-seg="wave">'
-      + '<button type="button" data-wm="view" class="' + (state.waveMode === 'view' ? 'on' : '') + '">화면 범위</button>'
-      + '<button type="button" data-wm="recent" class="' + (state.waveMode === 'recent' ? 'on' : '') + '">최근 파동</button>'
+      + '<button type="button" data-wm="view" class="' + (state.waveMode === 'view' ? 'on' : '') + '" title="창을 넓게 잡아 큰 파동 위주로 꺾임">길게</button>'
+      + '<button type="button" data-wm="recent" class="' + (state.waveMode === 'recent' ? 'on' : '') + '" title="창을 좁게 잡아 잔 꺾임까지">짧게</button>'
       + '</div>'
       + '<label><input type="checkbox" id="waveChk" ' + (state.waveOn ? 'checked' : '') + '>차트에 표시</label>'
       + '</div>';
@@ -1611,7 +1639,7 @@
       + '<div class="mini">0% <b>$' + fmt(startP, startP >= 1000 ? 0 : 2) + '</b> → 100% <b>$'
       + fmt(endP, endP >= 1000 ? 0 : 2) + '</b> · 폭 <b>$' + fmt(w.hi - w.lo, 1) + '</b> ('
       + fmt((w.hi - w.lo) / w.lo * 100, 2) + '%) · <b>'
-      + (w.src === 'recent' ? '최근 파동' : '화면 범위 ' + (w.to - w.from + 1) + '봉') + '</b></div>'
+      + (w.lookback ? w.lookback + '봉 창 고저' : '') + '</b></div>'
       + rows;
   }
 
@@ -1828,7 +1856,7 @@
         saveCfg();
         waveSig = '';
         updateWave(true);
-        toast(state.waveMode === 'recent' ? '최근 파동 기준' : '화면 고점·저점 기준', '');
+        toast(state.waveMode === 'recent' ? '파동 꺾임 짧게 (근접 고저)' : '파동 꺾임 길게 (큰 파동)', '');
         return;
       }
 
