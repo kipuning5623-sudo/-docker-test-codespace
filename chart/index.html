@@ -80,7 +80,9 @@
   .msg.hide{display:none;}
 
   /* ===== 확대·축소 버튼 ===== */
-  .zoomctl{position:absolute; right:60px; bottom:12px; z-index:7; display:flex; flex-direction:column; gap:5px;}
+  .zoomctl{position:absolute; right:60px; bottom:12px; z-index:7; display:flex; flex-direction:column; gap:5px;
+    transition:right .22s ease;}
+  #app.panel-open .zoomctl{right:calc(min(420px,100%) + 14px);}
   .zoomctl button{appearance:none; width:38px; height:38px; border-radius:10px; cursor:pointer;
     border:1px solid #2b3d4f; background:rgba(13,21,29,.9); color:#d6e8f7; font:inherit;
     font-size:19px; font-weight:700; line-height:1; display:flex; align-items:center; justify-content:center;
@@ -900,18 +902,24 @@
       }
     });
 
-    if (state.sopReady) {
-      list.forEach(function (l) {
-        if (!prev[l.id] && !state.touched[l.id] && !l.noticed) {
-          l.noticed = true;
-          toast('새 ' + side2label(l.side) + ' $' + fmt(l.price, 0) + ' 감지', l.side === 'up' ? 'up' : 'dn');
+    if (state.sopReady && !state.quiet) {
+      var added = [], removed = [];
+      list.forEach(function (l) { if (!prev[l.id] && !state.touched[l.id]) added.push(l); });
+      state.sop.forEach(function (l) { if (!seen[l.id] && !state.touched[l.id]) removed.push(l); });
+      var n = added.length + removed.length;
+      if (n === 1) {
+        if (added.length) {
+          added[0].noticed = true;
+          toast('새 ' + side2label(added[0].side) + ' $' + fmt(added[0].price, 0) + ' 감지', added[0].side === 'up' ? 'up' : 'dn');
+        } else {
+          toast(side2label(removed[0].side) + ' $' + fmt(removed[0].price, 0) + ' 체크 · 선 지움', 'gold');
         }
-      });
-      state.sop.forEach(function (l) {
-        if (!seen[l.id] && !state.touched[l.id]) {
-          toast(side2label(l.side) + ' $' + fmt(l.price, 0) + ' 체크 · 선 지움', 'gold');
-        }
-      });
+      } else if (n > 1) {
+        var parts = [];
+        if (removed.length) parts.push(removed.length + '개 체크');
+        if (added.length) parts.push(added.length + '개 새 감자');
+        toast('감자 ' + parts.join(' · '), 'gold');
+      }
     }
 
     state.sop = list;
@@ -1147,7 +1155,9 @@
   function recompute() {
     if (!state.hourly.length) { refreshSop(); return; }
     sopSig = '';
+    state.quiet = true;
     applySop(computeSop(state.hourly));
+    state.quiet = false;
   }
 
   function findManual(id) {
@@ -1171,6 +1181,7 @@
   function openPanel(open) {
     $('panel').classList.toggle('open', open);
     $('panelBtn').classList.toggle('on', open);
+    $('app').classList.toggle('panel-open', open);
   }
 
   function bind() {
@@ -1346,7 +1357,9 @@
       state.cfg = { windowHours: 96, includeOpen: false };
       saveCfg(); saveManual();
       sopSig = '';
+      state.quiet = true;
       if (state.hourly.length) applySop(computeSop(state.hourly));
+      state.quiet = false;
       rebuildAllLines();
       renderPanel();
       paintBadges();
