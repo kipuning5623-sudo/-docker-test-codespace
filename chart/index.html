@@ -1034,6 +1034,7 @@
       else if (lastRange) chart.timeScale().setVisibleLogicalRange(lastRange);
       waveSig = recomputeWave();
       rebuildAllLines();
+      renderPanel();
       hideMsg();
       var gNow = g;
       setTimeout(function () { if (state.g === gNow) updateWave(false); }, 450);
