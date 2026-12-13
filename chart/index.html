@@ -43,7 +43,8 @@
   .pbtn{appearance:none; border:1px solid var(--line); background:var(--panel); color:var(--text);
     font:inherit; font-size:12.5px; font-weight:700; padding:7px 9px; border-radius:10px; cursor:pointer;
     display:flex; align-items:center; gap:6px; white-space:nowrap;}
-  .pbtn b{font-size:11px; font-weight:800; color:#0b0f14; background:#7dd3fc; border-radius:20px; padding:1px 6px;}
+  .pbtn b{font-size:11px; font-weight:800; color:#0b0f14; background:#7dd3fc; border-radius:20px; padding:1px 6px; cursor:pointer;}
+  .pbtn b.pin{box-shadow:0 0 0 1.5px #e8f4ff;}
   .pbtn.on{background:#22303f; border-color:#2d3f52;}
   .pbtn.icon{font-size:14px; padding:6px 9px; line-height:1;}
 
@@ -205,7 +206,7 @@
     .tfs button{flex:1; padding:6px 0; font-size:11px; letter-spacing:-.4px;}
     .pbtn{padding:7px 7px;}
     #waveBtn{padding:7px 6px; font-size:11.5px;}
-    #waveBtn b{display:none;}
+    #waveBtn b{display:inline-block; font-size:10px; padding:0 4px; line-height:1.6; margin-left:-1px;}
     .krw{font-size:11px;}
     .pl{font-size:10.5px; padding:1px 5px;}
     .pl b{font-size:9.5px; margin-right:3px;}
@@ -247,7 +248,7 @@
           <button data-g="1D">일봉</button>
         </div>
         <button class="pbtn icon" id="fsBtn" title="전체화면">⛶</button>
-        <button class="pbtn" id="waveBtn" title="다무스 파동선 켜기/끄기">파동 <b id="waveCount">↑</b></button>
+        <button class="pbtn" id="waveBtn" title="파동선 켜기/끄기 · ↑↓ 배지를 누르면 자동→상승→하락 전환">파동 <b id="waveCount" title="방향 전환: 자동 → 상승 → 하락">↑</b></button>
         <button class="pbtn" id="panelBtn">선 목록 <b id="lineCount">0</b></button>
       </div>
     </div>
@@ -336,7 +337,7 @@
     retest: null, retestManual: null, retestOn: true,
     manual: [],
     includeAll: false,
-    waveOn: true, waveMode: 'view', wave: null
+    waveOn: true, waveMode: 'view', waveDir: 'auto', wave: null
   };
 
   var chart = null, series = null;
@@ -375,6 +376,8 @@
       state.retestManual = (isFinite(Number(raw.retestManual)) && Number(raw.retestManual) > 0) ? Number(raw.retestManual) : null;
       state.waveOn = raw.waveOn !== false;
       if (raw.waveMode === 'recent' || raw.waveMode === 'view') state.waveMode = raw.waveMode;
+      if (raw.waveDir === 'up' || raw.waveDir === 'down') state.waveDir = raw.waveDir;
+      else state.waveDir = 'auto';
       if (raw.hidden && typeof raw.hidden === 'object') state.hidden = raw.hidden;
     }
   }
@@ -388,6 +391,7 @@
         retestManual: state.retestManual,
         waveOn: state.waveOn,
         waveMode: state.waveMode,
+        waveDir: state.waveDir,
         hidden: state.hidden
       }));
     } catch (e) {}
@@ -741,33 +745,63 @@
     }
     if (!leg) { state.wave = null; return ''; }
     var swing = leg.hi - leg.lo;
-    /* 다무스 파동: 방향과 상관없이 0%(낙동강)는 저점, 100%는 고점.
-       레드존(1~2번)은 저점 바로 위, 블루존(7~8번)은 고점 바로 아래에 놓인다. */
+    /* 방향: 자동이면 저점·고점이 먼저 나온 순서를 따르고, 아니면 사용자가 고정한 방향.
+       상승 파동: 0%(낙동강) = 저점 → 100% = 고점,
+       하락 파동: 0% = 고점 → 100%(낙동강) = 저점.
+       레드존(1~2번)은 시작한 자리 바로 옆, 블루존(7~8번)은 도착할 자리 바로 옆에 놓인다. */
+    var dir = (state.waveDir === 'up' || state.waveDir === 'down') ? state.waveDir : leg.dir;
+    var down = dir === 'down';
     var levels = WAVE_LEVELS.map(function (L) {
-      var price = leg.lo + swing * L.r;
-      var tag = L.tag;
-      if (L.r === 0) tag = '낙동강';
-      else if (L.r === 1) tag = '고점';
+      var price = down ? leg.hi - swing * L.r : leg.lo + swing * L.r;
+      var tag = L.tag, color = L.color;
+      if (L.r === 0) {
+        tag = down ? '고점' : '낙동강';
+        color = down ? '#94a3b8' : '#a78bfa';
+      } else if (L.r === 1) {
+        tag = down ? '낙동강' : '고점';
+        color = down ? '#a78bfa' : '#94a3b8';
+      }
       return {
         r: L.r, pct: Math.round(L.r * 1000) / 10, tag: tag, zone: L.zone,
-        color: L.color, w: L.w, price: price
+        color: color, w: L.w, price: price
       };
     });
     state.wave = {
-      dir: leg.dir, hi: leg.hi, lo: leg.lo, iHi: leg.iHi, iLo: leg.iLo,
+      dir: dir, dirMode: state.waveDir, legDir: leg.dir,
+      hi: leg.hi, lo: leg.lo, iHi: leg.iHi, iLo: leg.iLo,
       from: leg.from, to: leg.to, src: leg.src, levels: levels
     };
-    return [state.g, leg.dir, Math.round(leg.hi * 10), Math.round(leg.lo * 10), leg.iHi, leg.iLo, leg.from, leg.to].join('|');
+    return [state.g, state.waveDir, dir, Math.round(leg.hi * 10), Math.round(leg.lo * 10), leg.iHi, leg.iLo, leg.from, leg.to].join('|');
   }
 
   function paintWaveBtn() {
     var btn = $('waveBtn'), b = $('waveCount');
     if (btn) btn.classList.toggle('on', state.waveOn);
     if (!b) return;
+    b.classList.remove('pin');
     if (!state.waveOn) { b.textContent = '·'; b.style.background = '#3a4c5e'; b.style.color = '#9fb3c6'; return; }
-    b.textContent = state.wave ? (state.wave.dir === 'up' ? '↑' : '↓') : '–';
-    b.style.background = state.wave && state.wave.dir === 'down' ? '#f9a8d4' : '#7dd3fc';
+    if (!state.wave) { b.textContent = '–'; b.style.background = '#3a4c5e'; b.style.color = '#9fb3c6'; return; }
+    var up = state.wave.dir === 'up';
+    b.textContent = up ? '↑' : '↓';
+    b.style.background = up ? '#7dd3fc' : '#f9a8d4';
     b.style.color = '#0b0f14';
+    if (state.waveDir !== 'auto') b.classList.add('pin');
+  }
+
+  /* 방향을 자동 → 상승 → 하락 순서로 돌린다 */
+  function setWaveDir(mode) {
+    state.waveDir = (mode === 'up' || mode === 'down') ? mode : 'auto';
+    saveCfg();
+    waveSig = '';
+    updateWave(true);
+    toast(state.waveDir === 'auto' ? '파동 방향 자동 (고점·저점 순서대로)'
+      : state.waveDir === 'up' ? '상승 파동 고정 · 저점 0% → 고점 100%'
+      : '하락 파동 고정 · 고점 0% → 저점 100%', '');
+  }
+  function cycleWaveDir() {
+    var order = ['auto', 'up', 'down'];
+    var i = order.indexOf(state.waveDir);
+    setWaveDir(order[(i + 1) % order.length]);
   }
 
   function rebuildWaveLines() {
@@ -1362,12 +1396,22 @@
       + '</div>'
       + '<label><input type="checkbox" id="waveChk" ' + (state.waveOn ? 'checked' : '') + '>차트에 표시</label>'
       + '</div>';
+    var dirHtml = '<div class="cfg">'
+      + '<div class="seg" data-seg="wavedir">'
+      + '<button type="button" data-dir="auto" class="' + (state.waveDir === 'auto' ? 'on' : '') + '">자동</button>'
+      + '<button type="button" data-dir="up" class="' + (state.waveDir === 'up' ? 'on' : '') + '">↑ 상승</button>'
+      + '<button type="button" data-dir="down" class="' + (state.waveDir === 'down' ? 'on' : '') + '">↓ 하락</button>'
+      + '</div>'
+      + '</div>';
     var w = state.wave;
     if (!w) {
-      return '<div class="sech"><b>다무스 파동</b><span>봉을 불러오면 자동으로 잡아요</span></div>' + modeHtml;
+      return '<div class="sech"><b>다무스 파동</b><span>봉을 불러오면 자동으로 잡아요</span></div>' + modeHtml + dirHtml;
     }
-    var up = w.dir === 'up';
-    var startP = w.lo, endP = w.hi;
+    var up = w.dir === 'up', down = !up;
+    var startP = down ? w.hi : w.lo, endP = down ? w.lo : w.hi;
+    var how = state.waveDir === 'auto'
+      ? (up ? '자동 · 저점 먼저 · 상승 파동' : '자동 · 고점 먼저 · 하락 파동')
+      : (up ? '상승 고정 · 저점 0% → 고점 100%' : '하락 고정 · 고점 0% → 저점 100%');
     var rows = w.levels.map(function (L) {
       var d = distInfo(L.price);
       return '<div class="row' + (state.waveOn ? '' : ' off') + '" data-kind="wave" data-r="' + L.r + '" style="--c:' + L.color + '">'
@@ -1380,9 +1424,11 @@
         + '<span class="dt ' + d.cls + '">' + d.txt + '</span>'
         + '</div>';
     }).join('');
-    return '<div class="sech"><b>다무스 파동 <i>' + (up ? '↑' : '↓') + '</i></b>'
-      + '<span>' + (up ? '저점 먼저 · 상승 파동' : '고점 먼저 · 하락 파동') + '</span></div>'
+    return '<div class="sech"><b>다무스 파동 <i style="color:' + (up ? '#7dd3fc' : '#f9a8d4') + '">'
+      + (up ? '↑' : '↓') + '</i></b>'
+      + '<span>' + how + '</span></div>'
       + modeHtml
+      + dirHtml
       + '<div class="mini">0% <b>$' + fmt(startP, startP >= 1000 ? 0 : 2) + '</b> → 100% <b>$'
       + fmt(endP, endP >= 1000 ? 0 : 2) + '</b> · 폭 <b>$' + fmt(w.hi - w.lo, 1) + '</b> ('
       + fmt((w.hi - w.lo) / w.lo * 100, 2) + '%) · <b>'
@@ -1476,7 +1522,9 @@
     $('panelClose').addEventListener('click', function () { openPanel(false); });
     $('sopBadge').addEventListener('click', function () { openPanel(true); });
     $('retestBadge').addEventListener('click', function () { openPanel(true); });
-    $('waveBtn').addEventListener('click', function () {
+    $('waveBtn').addEventListener('click', function (e) {
+      /* 배지(↑/↓)를 누르면 켜기·끄기 대신 방향을 돌린다 */
+      if (e.target && e.target.id === 'waveCount') { cycleWaveDir(); return; }
       state.waveOn = !state.waveOn;
       saveCfg();
       waveSig = '';
@@ -1605,6 +1653,9 @@
         return;
       }
 
+      var dseg = e.target.closest('[data-seg="wavedir"] button');
+      if (dseg) { setWaveDir(dseg.getAttribute('data-dir')); return; }
+
       if (e.target.id === 'sopRefresh') {
         toast('감자를 다시 계산하는 중', '');
         refreshSop();
@@ -1659,6 +1710,7 @@
       state.hidden = {}; state.touched = {}; state.manual = [];
       state.retestManual = null; state.retestOn = true;
       state.waveOn = true; state.waveMode = 'view';
+      state.waveDir = 'auto';
       state.cfg = { windowHours: 96, includeOpen: false };
       saveCfg(); saveManual();
       sopSig = '';
@@ -1744,7 +1796,7 @@
         }),
         retest: state.retest ? { price: Math.round(state.retest.price * 100) / 100, source: state.retest.source } : null,
         wave: state.wave ? {
-          on: state.waveOn, mode: state.waveMode, dir: state.wave.dir, src: state.wave.src,
+          on: state.waveOn, mode: state.waveMode, dirMode: state.waveDir, dir: state.wave.dir, src: state.wave.src,
           hi: Math.round(state.wave.hi * 10) / 10, lo: Math.round(state.wave.lo * 10) / 10,
           iHi: state.wave.iHi, iLo: state.wave.iLo, from: state.wave.from, to: state.wave.to,
           bars: state.wave.to - state.wave.from + 1,
