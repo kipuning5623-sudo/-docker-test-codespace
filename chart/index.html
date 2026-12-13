@@ -661,11 +661,14 @@
       zOrder: function () { return 'bottom'; },
       renderer: {
         draw: function (target) {
-          var marks = dayMarks();
-          if (!marks.list.length) { dayStats.lines = 0; return; }
-          target.useMediaCoordinateSpace(function (scope) {
-            try { drawDayLines(scope, marks); } catch (e) {}
-          });
+          try {
+            if (!target || typeof target.useMediaCoordinateSpace !== 'function') return;
+            var marks = dayMarks();
+            if (!marks.list.length) { dayStats.lines = 0; return; }
+            target.useMediaCoordinateSpace(function (scope) {
+              try { drawDayLines(scope, marks); } catch (e) {}
+            });
+          } catch (e) {}
         }
       }
     };
@@ -1011,6 +1014,7 @@
     if (!series || !chart) return;
     var box = $('ovl');
     var h = $('chart').clientHeight || 0;
+    var w = $('chart').clientWidth || 0;
     var items = [];
 
     visibleSop().forEach(function (l) {
