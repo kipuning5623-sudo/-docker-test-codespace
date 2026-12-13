@@ -575,19 +575,38 @@
     return xa + (xb - xa) * (t - a.time) / span;
   }
 
+  /* 09시 봉의 '시작 경계' x좌표: 그 봉과 바로 앞 봉의 중간(캔들을 가로지르지 않게) */
+  function coordAtBarStart(t) {
+    var d = state.data, n = d.length, xc = null;
+    if (!chart || n < 2) return null;
+    var idx = -1;
+    if (t >= d[0].time && t <= d[n - 1].time) {
+      var lo = 0, hi = n - 1;
+      while (hi - lo > 1) {
+        var mid = (lo + hi) >> 1;
+        if (d[mid].time <= t) lo = mid; else hi = mid;
+      }
+      if (d[lo].time === t) idx = lo;
+    }
+    if (idx <= 0) return coordForTime(t);
+    xc = coordForTime(t - (d[idx].time - d[idx - 1].time) / 2);
+    return xc == null ? coordForTime(t) : xc;
+  }
+
   /* 보이는 구간 안의 날짜 경계 시각. 일봉은 봉 하나가 하루라 월 경계만 쓴다. */
   function dayMarkTimes(fromT, toT) {
     var out = [], i, t, m;
     if (state.g === '1D') {
-      var d = new Date(fromT * 1000);
-      var y = d.getUTCFullYear();
-      m = d.getUTCMonth();
-      /* 월 경계도 그 달 1일 09:00 KST(그 달 첫 일봉의 시작)에 맞춘다 */
-      t = Date.UTC(y, m, 1) / 1000 + DAY_OFF;
-      while (t < fromT && out.length < 240) { m++; t = Date.UTC(y, m, 1) / 1000 + DAY_OFF; }
-      for (i = 0; i < 240 && t <= toT; i++) {
-        out.push({ t: t, monthly: true });
-        m++; t = Date.UTC(y, m, 1) / 1000 + DAY_OFF;
+      /* 일봉은 거래소 일봉 시각이 제각각이라(Bitget 1D은 01:00 KST 시작),
+         그 달 첫 봉의 실제 시각에 선을 그어 봉 경계에 정확히 맞춘다 */
+      var dd0, prevK = null, k0;
+      var rows = state.data;
+      for (i = 0; i < rows.length; i++) {
+        dd0 = new Date(rows[i].time * 1000);
+        k0 = dd0.getUTCFullYear() * 12 + dd0.getUTCMonth();
+        var start = (i === 0) ? (dd0.getUTCDate() === 1) : (k0 !== prevK);
+        if (start && rows[i].time >= fromT && rows[i].time <= toT) out.push({ t: rows[i].time, monthly: true });
+        prevK = k0;
       }
       return out;
     }
@@ -617,7 +636,7 @@
     if (!vr) return { list: [], mode: mode };
     var pts = [];
     dayMarkTimes(vr.from, vr.to).forEach(function (r) {
-      var x = coordForTime(r.t);
+      var x = coordAtBarStart(r.t);
       if (x == null || !isFinite(x)) return;
       pts.push({ t: r.t, x: x, monthly: r.monthly });
     });
