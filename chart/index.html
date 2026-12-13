@@ -82,6 +82,11 @@
     background:rgba(9,14,19,.72); border:1px solid var(--c); color:var(--c);
     font-variant-numeric:tabular-nums; text-shadow:0 1px 2px rgba(0,0,0,.7);}
   .plw.anchor{font-weight:800; background:rgba(12,18,26,.86);}
+  /* 날짜 구분선 라벨(차트 위쪽) */
+  .dlbl{position:absolute; top:3px; transform:translateX(3px); font-size:9.5px; font-weight:700;
+    letter-spacing:-.1px; color:#7f9cb8; white-space:nowrap; font-variant-numeric:tabular-nums;
+    padding:0 3px; border-radius:3px; background:rgba(11,15,20,.6); line-height:12px;
+    text-shadow:0 1px 2px rgba(0,0,0,.8);}
   .msg{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center;
     font-size:13px; color:var(--dim); padding:20px; background:rgba(11,15,20,.55); pointer-events:none; z-index:8;}
   .msg.hide{display:none;}
@@ -479,6 +484,7 @@
     resize();
 
     chart.timeScale().subscribeVisibleLogicalRangeChange(function () { queuePaint(); queueWave(260); });
+    attachDayDivider();
     return true;
   }
 
@@ -534,6 +540,138 @@
     }
     if (hh === 0 && mi === 0) return da === 1 ? mo + '월' : da + '일';
     return pad2(hh) + ':' + pad2(mi);
+  }
+
+  /* ---------- 날짜 구분선 (KST 00:00 자정 기준) ----------
+     데이터 시각은 TZ만큼 밀려 있어(KST), UTC 자정 = 한국 자정이다.
+     선은 캔들 뒤(zOrder bottom)에 얇은 점선으로, 날짜 표기는 오버레이 위쪽에 얹는다.
+     스크롤·확대축소는 매 프레임 다시 계산해 차트와 정확히 같이 움직인다. */
+  var DAY_SEC = 86400;
+  var dayPrim = null, dayView = null, dayViews = null, dayStats = { lines: 0, labels: 0, mode: 'day' };
+
+  /* 보정 시각(초) → 차트 x좌표(px). 이웃한 봉 좌표 사이를 선형보간 */
+  function coordForTime(t) {
+    var d = state.data, n = d.length;
+    if (!chart || n < 2) return null;
+    var lo, hi;
+    if (t <= d[0].time) { lo = 0; hi = 1; }
+    else if (t >= d[n - 1].time) { lo = n - 2; hi = n - 1; }
+    else {
+      lo = 0; hi = n - 1;
+      while (hi - lo > 1) {
+        var mid = (lo + hi) >> 1;
+        if (d[mid].time <= t) lo = mid; else hi = mid;
+      }
+    }
+    var a = d[lo], b = d[hi];
+    var span = b.time - a.time;
+    if (!(span > 0)) return null;
+    var xa = chart.timeScale().timeToCoordinate(a.time);
+    var xb = chart.timeScale().timeToCoordinate(b.time);
+    if (xa == null || xb == null) return null;
+    return xa + (xb - xa) * (t - a.time) / span;
+  }
+
+  /* 보이는 구간 안의 날짜 경계 시각. 일봉은 봉 하나가 하루라 월 경계만 쓴다. */
+  function dayMarkTimes(fromT, toT) {
+    var out = [], i, t, m;
+    if (state.g === '1D') {
+      var d = new Date(fromT * 1000);
+      var y = d.getUTCFullYear();
+      m = d.getUTCMonth();
+      t = Date.UTC(y, m, 1) / 1000;
+      while (t < fromT && out.length < 240) { m++; t = Date.UTC(y, m, 1) / 1000; }
+      for (i = 0; i < 240 && t <= toT; i++) {
+        out.push({ t: t, monthly: true });
+        m++; t = Date.UTC(y, m, 1) / 1000;
+      }
+      return out;
+    }
+    var s = Math.ceil(fromT / DAY_SEC) * DAY_SEC;
+    for (i = 0; i < 400 && s + i * DAY_SEC <= toT; i++) out.push({ t: s + i * DAY_SEC, monthly: false });
+    return out;
+  }
+
+  function dayMarkLabel(t, monthly) {
+    var d = new Date(t * 1000);
+    var mo = d.getUTCMonth() + 1, da = d.getUTCDate();
+    return monthly ? mo + '월' : mo + '/' + da;
+  }
+
+  function dayMarkKey(t, mode) {
+    var d = new Date(t * 1000);
+    if (mode === 'month') return d.getUTCFullYear() * 12 + d.getUTCMonth();
+    return Math.round(t / DAY_SEC);
+  }
+
+  /* 지금 화면에 그릴 날짜선·표기 목록(간격에 따라 솔아서 겹치지 않게) */
+  function dayMarks() {
+    var mode = state.g === '1D' ? 'month' : 'day';
+    dayStats.mode = mode;
+    if (!chart || state.data.length < 2) return { list: [], mode: mode };
+    var vr = chart.timeScale().getVisibleRange();
+    if (!vr) return { list: [], mode: mode };
+    var pts = [];
+    dayMarkTimes(vr.from, vr.to).forEach(function (r) {
+      var x = coordForTime(r.t);
+      if (x == null || !isFinite(x)) return;
+      pts.push({ t: r.t, x: x, monthly: r.monthly });
+    });
+    if (!pts.length) return { list: [], mode: mode };
+    var gap = pts.length > 1 ? (pts[pts.length - 1].x - pts[0].x) / (pts.length - 1) : 1e5;
+    if (!(gap > 0)) gap = 1e5;
+    var lineStep = Math.max(1, Math.ceil(7 / gap));
+    var labelStep = Math.max(1, Math.ceil(46 / gap));
+    pts.forEach(function (p) {
+      var k = dayMarkKey(p.t, mode);
+      p.label = (k % labelStep === 0);
+      p.line = p.label || (k % lineStep === 0);
+      p.text = dayMarkLabel(p.t, p.monthly);
+    });
+    return { list: pts, mode: mode };
+  }
+
+  function drawDayLines(scope, marks) {
+    var ctx = scope.context;
+    var w = scope.mediaSize.width, h = scope.mediaSize.height;
+    if (!(w > 0) || !(h > 0) || !marks || !marks.list.length) { dayStats.lines = 0; return; }
+    var n = 0;
+    ctx.save();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(120,155,188,0.34)';
+    if (ctx.setLineDash) ctx.setLineDash([2, 4]);
+    marks.list.forEach(function (p) {
+      if (!p.line) return;
+      if (p.x < -1 || p.x > w + 1) return;
+      var x = Math.round(p.x) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+      n++;
+    });
+    ctx.restore();
+    dayStats.lines = n;
+  }
+
+  /* 캔들 시리즈에 날짜선 그리기 도구를 붙인다(캔들 뒤쪽) */
+  function attachDayDivider() {
+    if (!series || typeof series.attachPrimitive !== 'function') return;
+    dayView = {
+      zOrder: function () { return 'bottom'; },
+      renderer: {
+        draw: function (target) {
+          var marks = dayMarks();
+          if (!marks.list.length) { dayStats.lines = 0; return; }
+          target.useMediaCoordinateSpace(function (scope) {
+            try { drawDayLines(scope, marks); } catch (e) {}
+          });
+        }
+      }
+    };
+    dayViews = [dayView];
+    dayPrim = { paneViews: function () { return dayViews; } };
+    try { series.attachPrimitive(dayPrim); } catch (e) { dayPrim = null; }
   }
 
   function side2color(side) { return side === 'up' ? '#fb923c' : '#2dd4bf'; }
@@ -938,7 +1076,20 @@
           + 'px;right:' + (psW + 4 + shift + panelW) + 'px;--c:' + it.L.color + '">' + esc(txt) + '</div>';
       });
     }
-    box.innerHTML = html + whtml;
+
+    /* 날짜 구분선 날짜 표기(위쪽). 선은 캔들 뒤에 그려지고 글자만 여기에 얹는다 */
+    var dhtml = '';
+    var dmarks = dayMarks();
+    var dpaneW = w;
+    try { dpaneW = w - (chart.priceScale('right').width() || 58); } catch (e) {}
+    dayStats.labels = 0;
+    dmarks.list.forEach(function (p) {
+      if (!p.label || !p.line) return;
+      if (p.x < 1 || p.x > dpaneW - 26) return;
+      dhtml += '<div class="dlbl" style="left:' + Math.round(p.x) + 'px">' + esc(p.text) + '</div>';
+      dayStats.labels++;
+    });
+    box.innerHTML = html + whtml + dhtml;
   }
 
   /* ---------- 상단 표시 ---------- */
@@ -1808,6 +1959,10 @@
         visible: chart ? chart.timeScale().getVisibleLogicalRange() : null,
         retestManual: state.retestManual,
         labels: document.querySelectorAll('#ovl .pl').length,
+        dayLines: dayStats.lines,
+        dayLabels: dayStats.labels,
+        dayMode: dayStats.mode,
+        dayLabelEls: document.querySelectorAll('#ovl .dlbl').length,
         width: $('chart').clientWidth,
         height: $('chart').clientHeight,
         errors: window.__chartErrors
