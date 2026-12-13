@@ -339,7 +339,8 @@
     sop: [], sopReady: false,
     hidden: {}, touched: {},
     cfg: { windowHours: 96, includeOpen: false },
-    retest: null, retestManual: null, retestOn: true,
+    retest: null, retestManual: null, retestOn: true, retestHit: false,
+    liveHi: null, liveLo: null, liveDay: 0,
     manual: [],
     includeAll: false,
     waveOn: true, waveMode: 'view', waveDir: 'auto', wave: null
@@ -1089,7 +1090,10 @@
     });
     if (state.retestOn && retestPrice() != null) {
       var ry = series.priceToCoordinate(retestPrice());
-      if (ry != null) items.push({ y: ry, kind: 'retest', price: retestPrice(), text: '리테스트선' });
+      if (ry != null) items.push({
+        y: ry, kind: 'retest', price: retestPrice(),
+        text: '리테스트선' + (state.retestHit ? ' (체크완료)' : '')
+      });
     }
     state.manual.forEach(function (l) {
       if (!l.on) return;
@@ -1192,7 +1196,13 @@
     if (state.retestManual != null) note = '직접 입력';
     else if (state.retest && state.retest.source === 'bitget') note = '일봉 Y8 · 비트겟 환산';
     else if (state.retest && state.retest.source === 'fallback') note = '일봉 Y8 · 기본값';
-    $('retestNote').textContent = note;
+    var hit = todayTouched(p);
+    if (hit !== state.retestHit) {
+      state.retestHit = hit;
+      queuePaint();
+      if (!panelBusy()) renderPanel();
+    }
+    $('retestNote').textContent = note + (hit ? ' · ✓ 체크완료' : '');
     paintCount();
   }
 
@@ -1471,12 +1481,34 @@
     return { hi: hi, lo: lo, ts: ts };
   }
 
+  /* 리테스트 값은 일봉이 갈리는 09:00 KST에 바뀐다. 그 시각부터 지금까지
+     리테스트 가격을 고가·저가 사이로 한 번이라도 지나갔으면 '체크완료'. */
+  function retestDayStartMs() {
+    var kst = Date.now() + 9 * 3600 * 1000;
+    return Math.floor(kst / DAY) * DAY - 9 * 3600 * 1000;   // 원본(UTC) ms로 환산한 09:00 KST
+  }
+
+  /* 화면에 떠 있는 동안의 현재가 고가·저가(2.5초마다 갱신) */
+  function trackLiveRange() {
+    var from = retestDayStartMs();
+    if (state.liveDay !== from) { state.liveDay = from; state.liveHi = null; state.liveLo = null; }
+    if (state.price == null || !isFinite(state.price)) return;
+    if (state.liveHi == null || state.price > state.liveHi) state.liveHi = state.price;
+    if (state.liveLo == null || state.price < state.liveLo) state.liveLo = state.price;
+  }
+
   function todayTouched(level) {
-    var today = utcDayStart(Date.now());
-    for (var i = 0; i < state.hourly.length; i++) {
-      var c = state.hourly[i];
-      if (c.ts >= today && c.high >= level && c.low <= level) return true;
+    if (level == null || !isFinite(level)) return false;
+    var from = retestDayStartMs();
+    var rows = state.hourly || [];
+    for (var i = rows.length - 1; i >= 0; i--) {
+      var c = rows[i];
+      if (c.ts + 3600 * 1000 < from) break;
+      if (c.high >= level && c.low <= level) return true;
     }
+    trackLiveRange();
+    if (state.liveHi != null && state.liveLo != null
+      && state.liveHi >= level && state.liveLo <= level) return true;
     return false;
   }
 
@@ -1537,13 +1569,15 @@
     }
     var today = '';
     if (p != null && state.hourly.length) {
-      today = todayTouched(p) ? ' · 오늘 체크됨' : ' · 오늘 미체크';
+      today = todayTouched(p) ? ' · 오늘 체크완료' : ' · 오늘 미체크';
     }
     return '<div class="sech"><b>리테스트선</b><span>일봉 Y8 (85.4%)</span></div>'
       + '<div class="row' + (state.retestOn ? '' : ' off') + '" data-kind="retest" style="--c:#fbbf24">'
       + '<input class="tg" type="checkbox" ' + (state.retestOn ? 'checked' : '') + ' title="표시">'
       + '<span class="sw"></span>'
-      + '<span class="nm" style="padding-left:6px">리테스트선</span>'
+      + '<span class="nm" style="padding-left:6px">리테스트선'
+      + (state.retestHit ? ' <i style="font-style:normal;color:#fbbf24;font-weight:800">(체크완료)</i>' : '')
+      + '</span>'
       + '<input class="pr" type="number" step="0.1" inputmode="decimal" value="' + (p == null ? '' : p.toFixed(1)) + '">'
       + '<span class="dt ' + d.cls + '">' + d.txt + '</span>'
       + '</div>'
@@ -2015,6 +2049,7 @@
           return { id: l.id, price: Math.round(l.price * 10) / 10, side: l.side, on: !state.hidden[l.id] && !state.touched[l.id] };
         }),
         retest: state.retest ? { price: Math.round(state.retest.price * 100) / 100, source: state.retest.source } : null,
+        retestHit: !!state.retestHit,
         wave: state.wave ? {
           on: state.waveOn, mode: state.waveMode, dirMode: state.waveDir, dir: state.wave.dir, src: state.wave.src,
           hi: Math.round(state.wave.hi * 10) / 10, lo: Math.round(state.wave.lo * 10) / 10,
