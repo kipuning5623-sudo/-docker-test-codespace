@@ -1445,6 +1445,7 @@
           return { id: l.id, price: Math.round(l.price * 10) / 10, side: l.side, on: !state.hidden[l.id] && !state.touched[l.id] };
         }),
         retest: state.retest ? { price: Math.round(state.retest.price * 100) / 100, source: state.retest.source } : null,
+        visible: chart ? chart.timeScale().getVisibleLogicalRange() : null,
         retestManual: state.retestManual,
         labels: document.querySelectorAll('#ovl .pl').length,
         width: $('chart').clientWidth,
