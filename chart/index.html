@@ -918,10 +918,9 @@
         priceLineVisible: false,
         crosshairMarkerVisible: false,
         priceFormat: { type: 'price', precision: 1, minMove: 0.1 },
-        /* 파동선을 꺼 두면 가격축 범위에도 넣지 않는다 */
-        autoscaleInfoProvider: function (orig) {
-          return (state.waveOn && state.wave) ? orig() : null;
-        }
+        /* 파동선은 가격축 범위에 넣지 않는다(캔들·감자선 기준으로 축을 잡고,
+           지금 파동의 고점·저점만 autoProvider에서 따로 더한다) */
+        autoscaleInfoProvider: function () { return null; }
       });
     });
     return waveSeries;
