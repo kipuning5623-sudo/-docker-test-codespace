@@ -309,7 +309,7 @@
   </main>
 </div>
 
-<script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <script>
 (function () {
   "use strict";
@@ -913,10 +913,15 @@
         lineWidth: L.w,
         lineStyle: 1,               // 점선
         lineType: 1,                // 1 = 계단선(수평 → 수직 → 수평)
+        lineVisible: true,
         lastValueVisible: false,
         priceLineVisible: false,
         crosshairMarkerVisible: false,
-        priceFormat: { type: 'price', precision: 1, minMove: 0.1 }
+        priceFormat: { type: 'price', precision: 1, minMove: 0.1 },
+        /* 파동선을 꺼 두면 가격축 범위에도 넣지 않는다 */
+        autoscaleInfoProvider: function (orig) {
+          return (state.waveOn && state.wave) ? orig() : null;
+        }
       });
     });
     return waveSeries;
@@ -998,31 +1003,28 @@
     setWaveDir(order[(i + 1) % order.length]);
   }
 
-  /* 파동선 시리즈를 없앤다(끌 때). LWC에서 빈 데이터로 두는 것보다 안전하다. */
-  function dropWaveSeries() {
-    if (!waveSeries) return;
-    waveSeries.forEach(function (s) { try { chart.removeSeries(s); } catch (e) {} });
-    waveSeries = null;
-  }
-
   function rebuildWaveLines() {
     if (!chart) return;
-    if (!state.waveOn || !state.wave || !state.wave.steps) {
-      dropWaveSeries();
+    var ss = ensureWaveSeries();
+    if (!ss) return;
+    var w = state.wave;
+    /* 끌 때는 선만 숨긴다(시리즈를 지우거나 빈 데이터로 만들면 차트가 깨진다) */
+    if (!state.waveOn || !w || !w.steps) {
+      for (var i = 0; i < ss.length; i++) {
+        try { ss[i].applyOptions({ lineVisible: false }); } catch (e) {}
+      }
       paintWaveBtn();
       queuePaint();
       return;
     }
-    var ss = ensureWaveSeries();
-    if (!ss) return;
-    var w = state.wave;
     for (var k = 0; k < ss.length; k++) {
       var L = (w.levels && w.levels[k]) ? w.levels[k] : WAVE_LEVELS[k];
       try {
         ss[k].applyOptions({
           color: L.color,
           lineWidth: L.w,
-          lineStyle: (L.r === 0 || L.r === 1) ? 0 : 1
+          lineStyle: (L.r === 0 || L.r === 1) ? 0 : 1,
+          lineVisible: true
         });
         ss[k].setData(w.steps[k] || []);
       } catch (e) {}
