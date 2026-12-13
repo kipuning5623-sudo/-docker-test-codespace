@@ -1032,6 +1032,8 @@
       waveSig = recomputeWave();
       rebuildAllLines();
       hideMsg();
+      var gNow = g;
+      setTimeout(function () { if (state.g === gNow) updateWave(false); }, 450);
     } catch (e) {
       showMsg('차트를 불러오지 못했어요 · 잠시 뒤 다시 시도해요');
     }
