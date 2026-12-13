@@ -657,20 +657,21 @@
   /* 캔들 시리즈에 날짜선 그리기 도구를 붙인다(캔들 뒤쪽) */
   function attachDayDivider() {
     if (!series || typeof series.attachPrimitive !== 'function') return;
+    var dayRenderer = {
+      draw: function (target) {
+        try {
+          if (!target || typeof target.useMediaCoordinateSpace !== 'function') return;
+          var marks = dayMarks();
+          if (!marks.list.length) { dayStats.lines = 0; return; }
+          target.useMediaCoordinateSpace(function (scope) {
+            try { drawDayLines(scope, marks); } catch (e) {}
+          });
+        } catch (e) {}
+      }
+    };
     dayView = {
       zOrder: function () { return 'bottom'; },
-      renderer: {
-        draw: function (target) {
-          try {
-            if (!target || typeof target.useMediaCoordinateSpace !== 'function') return;
-            var marks = dayMarks();
-            if (!marks.list.length) { dayStats.lines = 0; return; }
-            target.useMediaCoordinateSpace(function (scope) {
-              try { drawDayLines(scope, marks); } catch (e) {}
-            });
-          } catch (e) {}
-        }
-      }
+      renderer: function () { return dayRenderer; }
     };
     dayViews = [dayView];
     dayPrim = { paneViews: function () { return dayViews; } };
