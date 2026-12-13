@@ -873,10 +873,10 @@
      선은 LineSeries + lineType=1(계단선)이라 줌·스크롤에서도 매끄럽고 선명하다. */
   var WAVE_LOOKBACK = { '1m': 96, '5m': 96, '15m': 84, '1H': 48, '4H': 24, '1D': 20 };
 
-  /* 화면 설정(waveMode)에 따른 창 크기: 길게 = 기준 × 1.8, 짧게 = 기준 */
+  /* 화면 설정(waveMode)에 따른 창 크기: 길게 = 기준, 짧게 = 기준 × 0.66 */
   function waveLookback() {
     var base = WAVE_LOOKBACK[state.g] || 48;
-    return state.waveMode === 'view' ? Math.round(base * 1.8) : base;
+    return state.waveMode === 'view' ? base : Math.max(8, Math.round(base * 0.66));
   }
 
   /* 봉마다 그 시점까지의 창 고점·저점 */
