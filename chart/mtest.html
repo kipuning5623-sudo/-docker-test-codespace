@@ -23,6 +23,9 @@ window.measure = function () {
       chartW: d.getElementById('chart') && d.getElementById('chart').clientWidth,
       chartH: d.getElementById('chart') && d.getElementById('chart').clientHeight,
       waveBtn: d.getElementById('waveBtn') && d.getElementById('waveBtn').getBoundingClientRect().width,
+      tfBtns: Array.prototype.map.call(d.querySelectorAll('.tfs button'), function (b) {
+        return b.textContent + ':' + Math.round(b.clientWidth) + '/' + b.scrollWidth;
+      }),
       labels: d.querySelectorAll('#ovl .plw').length,
       wave: d.getElementById('waveCount') && d.getElementById('waveCount').textContent
     };
