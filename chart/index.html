@@ -1147,7 +1147,7 @@
         /* 확대·축소 버튼과 겹치는 자리는 라벨을 왼쪽으로 비켜 놓는다 */
         var shift = (y > zoomTop && y < zoomBot) ? (narrow ? 58 : 46) : 0;
         whtml += '<div class="plw' + (it.L.w > 1 ? ' anchor' : '') + '" style="top:' + Math.round(y)
-          + 'px;right:' + (psW + 4 + shift + panelW) + 'px;--c:' + it.L.color + '">' + esc(txt) + '</div>';
+          + 'px;right:' + (psW + 14 + shift + panelW) + 'px;--c:' + it.L.color + '">' + esc(txt) + '</div>';
       });
     }
 
