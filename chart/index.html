@@ -703,8 +703,8 @@
     var span = state.g === '1D' ? 200 : 150;
     var from = Math.max(0, n - span), to = n - 1;
     if (to - from < 12) return null;
-    var pct = state.g === '1m' ? 0.004 : state.g === '5m' ? 0.005
-      : state.g === '15m' ? 0.006 : state.g === '1H' ? 0.008 : 0.012;
+    var pct = state.g === '1m' ? 0.006 : state.g === '5m' ? 0.008
+      : state.g === '15m' ? 0.01 : state.g === '1H' ? 0.02 : state.g === '4H' ? 0.03 : 0.05;
     var z = zigzag(d, from, to, pct);
     var p = z.piv.length ? z.piv[z.piv.length - 1] : null;
     var leg = null;
