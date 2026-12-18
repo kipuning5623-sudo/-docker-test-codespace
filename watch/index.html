@@ -44,6 +44,13 @@
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
     padding: 12px 14px; margin-top: 14px; }
   .chartcard { padding: 10px 10px 8px; }
+  .symtabs { display: flex; gap: 6px; margin-bottom: 8px; }
+  .symtabs button { flex: 1; background: transparent; border: 1px solid var(--line); color: var(--dim);
+    font: inherit; font-size: 13px; font-weight: 800; letter-spacing: .3px; padding: 7px 0;
+    border-radius: 10px; cursor: pointer; }
+  .symtabs button.on { background: var(--panel2); color: var(--text); border-color: #2c4257; }
+  .symtabs button.has::after { content: ''; display: inline-block; width: 5px; height: 5px;
+    border-radius: 50%; background: var(--mint); margin-left: 5px; vertical-align: middle; }
   .tabs { display: flex; gap: 4px; margin-bottom: 6px; }
   .tabs button { flex: 1; background: transparent; border: 1px solid transparent; color: var(--dim);
     font: inherit; font-size: 12px; padding: 5px 0; border-radius: 8px; cursor: pointer; }
@@ -86,7 +93,7 @@
   </div>
 
   <header>
-    <div class="label">Bitget · BTCUSDT 선물</div>
+    <div class="label" id="symlabel">Bitget · BTCUSDT 선물</div>
     <div class="live"><span class="dot" id="dot"></span><span id="stamp">연결 중</span></div>
   </header>
 
@@ -97,6 +104,10 @@
   </div>
 
   <div class="card chartcard">
+    <div class="symtabs" id="symtabs">
+      <button data-s="BTCUSDT" class="on">BTC</button>
+      <button data-s="ETHUSDT">ETH</button>
+    </div>
     <div class="tabs" id="tabs">
       <button data-g="5m" class="on">5분</button>
       <button data-g="15m">15분</button>
@@ -115,27 +126,9 @@
     </div>
   </div>
 
-  <div class="card" id="poscard">
-    <div id="posbody">
-      <div class="poshead">
-        <div>
-          <div class="sidetag" id="sidetag">—</div>
-          <div class="possize" id="possize">—</div>
-        </div>
-        <div>
-          <div class="pnl" id="pnl">—</div>
-          <div class="pnlsub" id="pnlpct">—</div>
-          <div class="pnlkrw" id="pnlkrw"></div>
-        </div>
-      </div>
-      <div class="kv">
-        <div><span>진입가</span><b id="entry">—</b></div>
-        <div><span>청산가</span><b id="liq">—</b></div>
-        <div><span>증거금</span><b id="margin">—</b><div class="krw2" id="margin_krw"></div></div>
-        <div><span>익절 지정가</span><b id="tpprice">—</b><div class="krw2" id="tpprice_krw"></div></div>
-      </div>
-    </div>
-    <div class="empty" id="posnone" style="display:none">지금은 잡고 있는 포지션이 없어요</div>
+  <div id="poscards"></div>
+  <div class="card" id="posnone" style="display:none">
+    <div class="empty">지금은 잡고 있는 포지션이 없어요</div>
   </div>
 
   <div class="btns">
@@ -151,26 +144,92 @@
 
 <script>
 const API = 'https://api.bitget.com/api/v2/mix/market';
-const Q = 'symbol=BTCUSDT&productType=USDT-FUTURES';
+const PT = 'productType=USDT-FUTURES';
+const SYMBOLS = ['BTCUSDT', 'ETHUSDT'];
 const $ = id => document.getElementById(id);
 const nf = (v, d) => Number(v).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+const amt = v => Number(v).toLocaleString('en-US', {maximumFractionDigits: 4});
+const base = s => String(s || '').replace(/USDT$/, '');
+const pdec = s => s === 'ETHUSDT' ? 2 : 1;   // 화면 가격 소수 자릿수
+const ldec = s => s === 'ETHUSDT' ? 2 : 0;
 
-const LEVEL = 58000;          // 일봉 3번 근처 저항선
+const LEVEL = 58000;          // BTC 일봉 3번 근처 저항선 (BTC 차트에만 표시)
 const LEVEL_LABEL = '$58,000 · 3번 근처';
 
-let price = null, chg24 = null, candles = [], gran = '5m';
-let pos = null, closing = null, rate = 1350, equity = null, avail = null;
+let chartSym = 'BTCUSDT';
+const ticks = {};             // symbol -> {price, chg24}
+let candles = [], gran = '5m';
+let positions = [];           // 활성 포지션 전체
+let rate = 1350, equity = null, avail = null;
+let symSig = '';
 
 const won = v => Math.round(v * rate).toLocaleString('ko-KR') + '원';
 
+function trackedSymbols() {
+  const arr = SYMBOLS.slice();
+  for (const p of positions) if (p.symbol && !arr.includes(p.symbol)) arr.push(p.symbol);
+  if (!arr.includes(chartSym)) arr.push(chartSym);
+  return arr;
+}
+
+function syncSymTabs() {
+  const syms = trackedSymbols();
+  const sig = syms.join(',');
+  if (sig !== symSig) {
+    symSig = sig;
+    $('symtabs').innerHTML = syms.map(s =>
+      '<button data-s="' + s + '">' + base(s) + '</button>').join('');
+  }
+  document.querySelectorAll('#symtabs button').forEach(b => {
+    b.classList.toggle('on', b.dataset.s === chartSym);
+    b.classList.toggle('has', positions.some(p => p.symbol === b.dataset.s));
+  });
+}
+
+function normPositions(j) {
+  if (Array.isArray(j.positions)) {
+    return j.positions.map(p => {
+      const cp = p.closingPrice != null ? Number(p.closingPrice) : 0;
+      const size = Number(p.total != null ? p.total : p.size);
+      return {
+        symbol: p.symbol,
+        side: p.side || (p.holdSide === 'short' ? 'short' : 'long'),
+        size: size,
+        entry: Number(p.openPriceAvg != null ? p.openPriceAvg : p.entry),
+        liq: Number(p.liquidationPrice != null ? p.liquidationPrice : p.liq),
+        margin: Number(p.marginSize != null ? p.marginSize : p.margin),
+        leverage: Number(p.leverage || 10),
+        closing: cp > 0 ? {price: cp, size: Number(p.closingSize || size)} : null,
+      };
+    });
+  }
+  // 구버전(포지션 1개 · BTC 전용) JSON 호환
+  if (j.position) {
+    const q = j.position;
+    return [{
+      symbol: 'BTCUSDT', side: q.side, size: Number(q.size),
+      entry: Number(q.entry), liq: Number(q.liq),
+      margin: Number(q.margin), leverage: Number(q.leverage || 10),
+      closing: j.closing && Number(j.closing.price) > 0
+        ? {price: Number(j.closing.price), size: Number(j.closing.size || q.size)} : null,
+    }];
+  }
+  return [];
+}
+
 async function tick() {
   try {
-    const r = await fetch(API + '/ticker?' + Q, {cache: 'no-store'});
-    const j = await r.json();
-    const d = (j.data || [])[0];
-    if (!d) return;
-    price = Number(d.lastPr);
-    chg24 = Number(d.change24h) * 100;
+    const syms = trackedSymbols();
+    const res = await Promise.all(syms.map(s =>
+      fetch(API + '/ticker?symbol=' + s + '&' + PT, {cache: 'no-store'})
+        .then(r => r.json()).then(j => [s, (j.data || [])[0]]).catch(() => [s, null])));
+    let ok = false;
+    for (const [s, d] of res) {
+      if (!d) continue;
+      ticks[s] = {price: Number(d.lastPr), chg24: Number(d.change24h) * 100};
+      ok = true;
+    }
+    if (!ok) return;
     drawAll();
     $('stamp').textContent = new Date().toTimeString().slice(0, 8);
     $('dot').style.background = 'var(--mint)';
@@ -180,10 +239,12 @@ async function tick() {
 }
 
 async function bars() {
+  const sym = chartSym;
   const g = {'5m': '5m', '15m': '15m', '1h': '1H', '4h': '4H', '1D': '1D'}[gran] || '5m';
   try {
-    const r = await fetch(API + '/candles?' + Q + '&granularity=' + g + '&limit=80', {cache: 'no-store'});
+    const r = await fetch(API + '/candles?symbol=' + sym + '&' + PT + '&granularity=' + g + '&limit=80', {cache: 'no-store'});
     const j = await r.json();
+    if (sym !== chartSym) return;   // 심볼 전환 중 늦게 온 응답은 버림
     const out = (j.data || []).map(c => ({t: +c[0], o: +c[1], h: +c[2], l: +c[3], c: +c[4]}))
       .filter(x => !isNaN(x.c)).sort((a, b) => a.t - b.t);
     if (out.length) { candles = out; drawChart(); }
@@ -195,12 +256,13 @@ async function loadPos() {
     const r = await fetch('./position.json?ts=' + Date.now(), {cache: 'no-store'});
     const j = await r.json();
     if (j) {
-      pos = j.position || null;
-      closing = j.closing || null;
+      positions = normPositions(j);
       if (j.usdt_krw) rate = Number(j.usdt_krw);
       equity = j.equity != null ? Number(j.equity) : null;
       avail = j.available != null ? Number(j.available) : null;
-      drawPos();
+      syncSymTabs();
+      drawAll();
+      if (positions.some(p => !ticks[p.symbol])) tick();
     }
   } catch (e) {}
 }
@@ -210,78 +272,102 @@ async function loadRate() {
     const r = await fetch('https://api.upbit.com/v1/ticker?markets=KRW-USDT', {cache: 'no-store'});
     const j = await r.json();
     const d = (j.data || j || [])[0];
-    if (d && d.trade_price) { rate = Number(d.trade_price); drawPos(); }
+    if (d && d.trade_price) { rate = Number(d.trade_price); drawAll(); }
   } catch (e) {}
 }
 
 function drawAll() {
-  if (price == null) return;
-  $('price').textContent = nf(price, 1);
-  if (chg24 != null) {
-    const up = chg24 >= 0;
-    $('chg').textContent = (up ? '▲ +' : '▼ ') + nf(chg24, 2) + '%  ·  24h';
-    $('chg').style.color = up ? 'var(--mint)' : 'var(--red)';
+  const sym = chartSym;
+  const t = ticks[sym];
+  $('symlabel').textContent = 'Bitget · ' + sym + ' 선물';
+  if (t && t.price != null) {
+    $('price').textContent = nf(t.price, pdec(sym));
+    if (t.chg24 != null) {
+      const up = t.chg24 >= 0;
+      $('chg').textContent = (up ? '▲ +' : '▼ ') + nf(t.chg24, 2) + '%  ·  24h';
+      $('chg').style.color = up ? 'var(--mint)' : 'var(--red)';
+    }
+    $('pricekrw').textContent = won(t.price) + '  (1 USDT = ' + Math.round(rate).toLocaleString('ko-KR') + '원)';
   }
-  $('pricekrw').textContent = won(price) + '  (1 USDT = ' + Math.round(rate).toLocaleString('ko-KR') + '원)';
+  syncSymTabs();
   drawPos();
   drawChart();
 }
 
-function pnlOf() {
-  if (!pos || price == null) return null;
-  const d = pos.side === 'short' ? pos.entry - price : price - pos.entry;
-  return d * pos.size;
+function pnlOf(p) {
+  const t = p ? ticks[p.symbol] : null;
+  if (!p || !t || t.price == null) return null;
+  const d = p.side === 'short' ? p.entry - t.price : t.price - p.entry;
+  return d * p.size;
+}
+
+function posCardHtml(p) {
+  const sym = p.symbol, b = base(sym), pd = pdec(sym), ld = ldec(sym);
+  const pnl = pnlOf(p);
+  const sideTxt = p.side === 'short' ? 'SHORT · 숏' : 'LONG · 롱';
+  let pnlHtml = '';
+  if (pnl != null) {
+    const col = pnl >= 0 ? 'var(--mint)' : 'var(--red)';
+    const sgn = pnl >= 0 ? '+' : '';
+    pnlHtml = '<div class="pnl" style="color:' + col + '">' + sgn + nf(pnl, 2) + ' USDT</div>'
+      + '<div class="pnlsub" style="color:' + col + '">' + sgn + nf(pnl / p.margin * 100, 2) + '%</div>'
+      + '<div class="pnlkrw">' + sgn + won(pnl) + ' · 지금 청산 시 ' + won(p.margin + pnl) + '</div>';
+  } else {
+    pnlHtml = '<div class="pnl">—</div><div class="pnlsub">—</div><div class="pnlkrw"></div>';
+  }
+  let tpHtml = '<b style="color:var(--dim)">없음</b>';
+  if (p.closing && p.closing.price) {
+    const tp = p.side === 'short' ? (p.entry - p.closing.price) : (p.closing.price - p.entry);
+    const tpSize = p.closing.size || p.size;
+    const tpPnl = tp * tpSize;
+    tpHtml = '<b style="color:var(--mint)">' + nf(p.closing.price, pd) + '</b>'
+      + '<div class="krw2">' + (tpSize < p.size ? amt(tpSize) + '/' + amt(p.size) + ' · ' : '')
+      + '되돌아오는 돈 ' + won(p.margin + tpPnl) + '</div>';
+  }
+  return '<div class="card poscard" data-symbol="' + sym + '">'
+    + '<div class="poshead"><div>'
+    + '<div class="sidetag ' + p.side + '">' + b + 'USDT · ' + sideTxt + '</div>'
+    + '<div class="possize">' + amt(p.size) + ' ' + b + '</div>'
+    + '</div><div>' + pnlHtml + '</div></div>'
+    + '<div class="kv">'
+    + '<div><span>진입가</span><b>' + nf(p.entry, pd) + '</b></div>'
+    + '<div><span>청산가</span><b>' + nf(p.liq, ld) + '</b></div>'
+    + '<div><span>증거금</span><b>$' + nf(p.margin, 0) + '</b><div class="krw2">투입 ' + won(p.margin) + '</div></div>'
+    + '<div><span>익절 지정가</span>' + tpHtml + '</div>'
+    + '</div></div>';
 }
 
 function drawPos() {
-  const pnlLive = pnlOf();
   if (avail != null) {
-    const eq = pos ? avail + pos.margin + (pnlLive || 0) : (equity != null ? equity : avail);
+    let eq = equity != null ? equity : avail;
+    if (positions.length) {
+      eq = avail + positions.reduce((a, p) => a + p.margin + (pnlOf(p) || 0), 0);
+    }
     $('equity').textContent = '$' + nf(eq, 2);
     $('equity_krw').textContent = won(eq);
     $('avail').textContent = '$' + nf(avail, 2);
     $('avail_krw').textContent = won(avail);
   }
-  if (!pos) {
-    $('posbody').style.display = 'none';
+  if (!positions.length) {
+    $('poscards').innerHTML = '';
     $('posnone').style.display = 'block';
     return;
   }
-  $('posbody').style.display = 'block';
   $('posnone').style.display = 'none';
-  $('sidetag').textContent = (pos.side === 'short' ? 'SHORT · 숏' : 'LONG · 롱');
-  $('sidetag').className = 'sidetag ' + pos.side;
-  $('possize').textContent = nf(pos.size, 4) + ' BTC';
-  const p = pnlOf();  if (p != null) {
-    $('pnl').textContent = (p >= 0 ? '+' : '') + nf(p, 2) + ' USDT';
-    $('pnl').style.color = p >= 0 ? 'var(--mint)' : 'var(--red)';
-    $('pnlpct').textContent = (p >= 0 ? '+' : '') + nf(p / pos.margin * 100, 2) + '%';
-    $('pnlpct').style.color = p >= 0 ? 'var(--mint)' : 'var(--red)';
-    $('pnlkrw').textContent = (p >= 0 ? '+' : '') + won(p) + ' · 지금 청산 시 ' + won(pos.margin + p);
-  }
-  $('entry').textContent = nf(pos.entry, 1);
-  $('liq').textContent = nf(pos.liq, 0);
-  $('margin').textContent = '$' + nf(pos.margin, 0);
-  $('margin_krw').textContent = '투입 ' + won(pos.margin);
-  if (closing && closing.price) {
-    const tp = pos.side === 'short' ? (pos.entry - closing.price) : (closing.price - pos.entry);
-    const tpSize = closing.size || pos.size;
-    const tpPnl = tp * tpSize;
-    $('tpprice').textContent = nf(closing.price, 1);
-    $('tpprice').style.color = 'var(--mint)';
-    $('tpprice_krw').textContent = (tpSize < pos.size ? nf(tpSize, 4) + '/' + nf(pos.size, 4) + ' · ' : '')
-      + '되돌아오는 돈 ' + won(pos.margin + tpPnl);
-  } else {
-    $('tpprice').textContent = '없음';
-    $('tpprice').style.color = 'var(--dim)';
-    $('tpprice_krw').textContent = '';
-  }
+  $('poscards').innerHTML = positions.map(posCardHtml).join('');
 }
 
 function drawChart() {
   const svg = $('chart');
   if (!svg) return;
   if (!candles.length) return;
+  const sym = chartSym;
+  const isBtc = sym === 'BTCUSDT';
+  const pd = pdec(sym);
+  const t = ticks[sym];
+  const price = t && t.price != null ? t.price : null;
+  const pos = positions.find(p => p.symbol === sym) || null;
+  const closing = pos && pos.closing ? pos.closing : null;
   const W = 320, H = 230, pad = 6;
   let hi = -Infinity, lo = Infinity;
   for (const c of candles) { if (c.h > hi) hi = c.h; if (c.l < lo) lo = c.l; }
@@ -295,10 +381,13 @@ function drawChart() {
   // 진입·익절 선은 가까울 때만 축에 넣고, 멀면 가장자리 표시만 해서 캔들이 납작해지지 않게 함
   if (entryV != null && near(entryV)) { hi = Math.max(hi, entryV); lo = Math.min(lo, entryV); }
   if (tpV != null && near(tpV)) { hi = Math.max(hi, tpV); lo = Math.min(lo, tpV); }
-  // $58,000 기준선: 축에서 30% 넘게 벗어나면 위/아래 띠에 따로 그려 캔들 비율을 지킴
-  if (LEVEL > hi && LEVEL - hi <= span0 * 0.3) hi = LEVEL + span0 * 0.05;
-  if (LEVEL < lo && lo - LEVEL <= span0 * 0.3) lo = LEVEL - span0 * 0.05;
-  const offTop = LEVEL > hi, offBot = LEVEL < lo;
+  // $58,000 기준선(BTC 일봉 3번 근처 저항): 축에서 30% 넘게 벗어나면 위/아래 띠에 따로 그려 캔들 비율을 지킴
+  let offTop = false, offBot = false;
+  if (isBtc) {
+    if (LEVEL > hi && LEVEL - hi <= span0 * 0.3) hi = LEVEL + span0 * 0.05;
+    if (LEVEL < lo && lo - LEVEL <= span0 * 0.3) lo = LEVEL - span0 * 0.05;
+    offTop = LEVEL > hi; offBot = LEVEL < lo;
+  }
   const strip = 20;
   const ptop = pad + (offTop ? strip : 0);
   const pbot = H - pad - (offBot ? strip : 0);
@@ -350,26 +439,29 @@ function drawChart() {
     return '<text x="' + (W - 2) + '" y="' + ty.toFixed(1) + '" font-size="7.5" fill="' + col
       + '" text-anchor="end">' + txt + (up ? ' \u25b2' : ' \u25bc') + '</text>';
   };
-  // $58,000 기준선 (일봉 3번 근처 저항)
-  if (offTop || offBot) s += hline(offTop ? ptop : pbot, '#ffd24a', 1, '1 4', .18);
-  const lvlY = offTop ? pad + 6 : offBot ? H - pad - 6 : +y(LEVEL);
-  s += hline(lvlY, '#ffd24a', 1.2, '5 3', .9);
-  s += '<text x="2" y="' + (offTop ? lvlY + 9 : lvlY - 3).toFixed(1) + '" font-size="8" font-weight="700" fill="#ffd24a">'
-    + LEVEL_LABEL + (offTop ? ' \u25b2' : offBot ? ' \u25bc' : '') + '</text>';
+  const lblDec = isBtc ? 0 : pd;
+  // $58,000 기준선 (BTC 일봉 3번 근처 저항)
+  if (isBtc) {
+    if (offTop || offBot) s += hline(offTop ? ptop : pbot, '#ffd24a', 1, '1 4', .18);
+    const lvlY = offTop ? pad + 6 : offBot ? H - pad - 6 : +y(LEVEL);
+    s += hline(lvlY, '#ffd24a', 1.2, '5 3', .9);
+    s += '<text x="2" y="' + (offTop ? lvlY + 9 : lvlY - 3).toFixed(1) + '" font-size="8" font-weight="700" fill="#ffd24a">'
+      + LEVEL_LABEL + (offTop ? ' \u25b2' : offBot ? ' \u25bc' : '') + '</text>';
+  }
   if (entryV != null) {
     if (near(entryV)) {
       s += hline(+y(entryV), '#ffb648', 1, '4 3', 1);
-      s += '<text x="2" y="' + (+y(entryV) - 2).toFixed(1) + '" font-size="8" fill="#ffb648">진입 ' + nf(entryV, 0) + '</text>';
+      s += '<text x="2" y="' + (+y(entryV) - 2).toFixed(1) + '" font-size="8" fill="#ffb648">진입 ' + nf(entryV, lblDec) + '</text>';
     } else {
-      s += edgeTag(entryV, '진입 ' + nf(entryV, 0), '#ffb648');
+      s += edgeTag(entryV, '진입 ' + nf(entryV, lblDec), '#ffb648');
     }
   }
   if (tpV != null) {
     if (near(tpV)) {
       s += hline(+y(tpV), 'var(--mint)', 1.2, '6 4', 1);
-      s += '<text x="' + (W - 52) + '" y="' + (+y(tpV) + 8).toFixed(1) + '" font-size="8" fill="var(--mint)">익절 ' + nf(tpV, 0) + '</text>';
+      s += '<text x="' + (W - 66) + '" y="' + (+y(tpV) + 8).toFixed(1) + '" font-size="8" fill="var(--mint)">익절 ' + nf(tpV, lblDec) + '</text>';
     } else {
-      s += edgeTag(tpV, '익절 ' + nf(tpV, 0), 'var(--mint)');
+      s += edgeTag(tpV, '익절 ' + nf(tpV, lblDec), 'var(--mint)');
     }
   }
   if (price) {
@@ -379,7 +471,8 @@ function drawChart() {
     s += '<circle cx="' + (W - 2) + '" cy="' + py.toFixed(1) + '" r="2" fill="var(--text)" opacity=".5"/>';
   }
   svg.innerHTML = s;
-  $('range').textContent = nf(lo, 0) + ' – ' + nf(hi, 0) + (offTop ? '  \u219158,000' : offBot ? '  \u219358,000' : '');
+  const rdec = isBtc ? 0 : 2;
+  $('range').textContent = nf(lo, rdec) + ' – ' + nf(hi, rdec) + (offTop ? '  \u219158,000' : offBot ? '  \u219358,000' : '');
   $('lastbar').textContent = n + '봉 · ' + gran;
 }
 
@@ -390,6 +483,16 @@ $('tabs').addEventListener('click', e => {
   b.classList.add('on');
   gran = b.dataset.g;
   bars();
+});
+
+$('symtabs').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || !b.dataset.s || b.dataset.s === chartSym) return;
+  chartSym = b.dataset.s;
+  candles = [];
+  drawAll();
+  bars();
+  tick();
 });
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); bars(); loadPos(); } });
