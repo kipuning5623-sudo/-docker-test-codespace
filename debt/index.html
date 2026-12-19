@@ -170,10 +170,10 @@
 
     <div class="barwrap">
       <div class="barinfo">
-        <span>총부채 대비 보유 자산</span>
+        <span>보유 자산 비율</span>
         <b id="ratioPct">—</b>
       </div>
-      <div class="track" id="ratioBar" role="progressbar" aria-label="총부채 대비 보유 자산 비율" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="track" id="ratioBar" role="progressbar" aria-label="보유 자산 비율" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <div class="fill" id="ratioFill"></div>
       </div>
     </div>
@@ -276,7 +276,7 @@
   function render() {
     if (!live) return;
     $('netVal').textContent = fmt(live.net);
-    $('sub1').textContent = '총부채 ' + won(live.total) + ' · 보유자산 ' + won(live.assets);
+    $('sub1').textContent = '보유자산 ' + won(live.assets);
     $('sub2').textContent = '비트겟 ' + won(live.bgKrw) + ' + 업비트 ' + won(live.upKrw);
 
     $('ratioPct').textContent = live.ratio.toFixed(1) + '%';
