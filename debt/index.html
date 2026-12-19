@@ -290,9 +290,12 @@
     if (state.fresh) {
       dot.dataset.state = 'ok';
       $('liveText').textContent = '실시간';
-    } else if (state.tried) {
-      dot.dataset.state = state.last ? 'stale' : 'err';
-      $('liveText').textContent = state.last ? '일부 지연' : '연결 오류';
+    } else if (state.last) {
+      dot.dataset.state = 'stale';
+      $('liveText').textContent = '일부 지연';
+    } else if (state.tried && state.failCount >= 3) {
+      dot.dataset.state = 'err';
+      $('liveText').textContent = '연결 오류';
     } else {
       dot.dataset.state = 'wait';
       $('liveText').textContent = '연결 중';
@@ -348,9 +351,9 @@
       state.tried = true;
 
       if (!haveRate || !haveCoins || !haveMarks) {
-        // 아직 필요한 시세가 모두 모이지 않음 — 이전 숫자를 유지하고 지연으로 표시
+        // 아직 필요한 시세가 모두 모이지 않음 — 이전 숫자를 유지 (3회 연속 실패해야 지연 표시)
         state.failCount++;
-        if (state.failCount >= 2) state.fresh = false;
+        if (state.failCount >= 3) state.fresh = false;
         renderStatus();
         return;
       }
@@ -363,7 +366,7 @@
         state.last = new Date();
       } else {
         state.failCount++;
-        if (state.failCount >= 2) state.fresh = false;
+        if (state.failCount >= 3) state.fresh = false;
       }
       renderStatus();
     });
@@ -389,7 +392,7 @@
       .catch(function () {
         state.tried = true;
         state.failCount++;
-        if (state.failCount >= 2) state.fresh = false;
+        if (state.failCount >= 3) state.fresh = false;
         renderStatus();
       })
       .then(function () {
