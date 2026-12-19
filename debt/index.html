@@ -204,10 +204,6 @@
 
   function fmt(n) { return Math.round(Number(n) || 0).toLocaleString('ko-KR'); }
   function won(n) { return fmt(n) + '원'; }
-  function monthLabel(m) {
-    var mm = /^(\d{4})-(\d{2})$/.exec(String(m || ''));
-    return mm ? Number(mm[2]) + '월' : '';
-  }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function kstTime(d) {
     try {
@@ -266,17 +262,13 @@
 
     var bgKrw = equity * usdt;
     var total = Number(snap.total_debt) || 0;
-    var c = snap.carhos || {};
-    var carhosKrw = Math.max(0, Number(c.sales_krw) || 0);
-    var carhosLabel = monthLabel(c.month);
-    var assets = bgKrw + upKrw + carhosKrw;
+    var assets = bgKrw + upKrw;
     var net = total - assets;
     var ratio = total > 0 ? assets / total * 100 : 0;
 
     live = {
       total: total, assets: assets, net: net,
       bgKrw: bgKrw, upKrw: upKrw, ratio: ratio,
-      carhosKrw: carhosKrw, carhosLabel: carhosLabel,
       equity: equity, usdt: usdt, upnl: upnl
     };
   }
@@ -285,8 +277,7 @@
     if (!live) return;
     $('netVal').textContent = fmt(live.net);
     $('sub1').textContent = '보유자산 ' + won(live.assets);
-    $('sub2').textContent = '비트겟 ' + won(live.bgKrw) + ' + 업비트 ' + won(live.upKrw)
-      + ((live.carhosKrw > 0 || live.carhosLabel) ? ' + 카호스(' + (live.carhosLabel || '이번 달') + ') ' + won(live.carhosKrw) : '');
+    $('sub2').textContent = '비트겟 ' + won(live.bgKrw) + ' + 업비트 ' + won(live.upKrw);
 
     $('ratioPct').textContent = live.ratio.toFixed(1) + '%';
     var clamped = Math.max(0, Math.min(100, live.ratio));
