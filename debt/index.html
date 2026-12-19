@@ -277,7 +277,7 @@
     if (!live) return;
     $('netVal').textContent = fmt(live.net);
     $('sub1').textContent = '보유자산 ' + won(live.assets);
-    $('sub2').textContent = '비트겟 ' + won(live.bgKrw) + ' + 업비트 ' + won(live.upKrw);
+    $('sub2').textContent = '비트겟 선물 ' + won(live.bgKrw) + ' + 업비트 ' + won(live.upKrw);
 
     $('ratioPct').textContent = live.ratio.toFixed(1) + '%';
     var clamped = Math.max(0, Math.min(100, live.ratio));
