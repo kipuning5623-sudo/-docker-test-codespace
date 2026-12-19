@@ -202,12 +202,19 @@
 
   function fmt(n) { return Math.round(Number(n) || 0).toLocaleString('ko-KR'); }
   function won(n) { return fmt(n) + '원'; }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function kstTime(d) {
     try {
-      return d.toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour12: false });
-    } catch (e) {
-      return d.toTimeString().slice(0, 8);
-    }
+      var parts = new Intl.DateTimeFormat('ko-KR', {
+        timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+      }).formatToParts(d);
+      var m = {};
+      parts.forEach(function (p) { m[p.type] = p.value; });
+      if (m.hour && m.minute && m.second) {
+        return pad2(Number(m.hour)) + ':' + pad2(Number(m.minute)) + ':' + pad2(Number(m.second));
+      }
+    } catch (e) {}
+    return d.toTimeString().slice(0, 8);
   }
 
   function jget(url) {
