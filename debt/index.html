@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>실시간 순부채</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="실시간 순부채">
+<meta name="theme-color" content="#0B192C">
+<meta name="description" content="실시간 순부채">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: #090D16;
+    color: #FFFFFF;
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: max(20px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom));
+  }
+
+  .stage { width: 100%; max-width: 400px; }
+
+  .hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 28px;
+    padding: 22px 22px 20px;
+    background: linear-gradient(145deg, #0D2240 0%, #10315E 52%, #0B192C 100%);
+    box-shadow:
+      0 0 0 1px rgba(126, 178, 255, .16) inset,
+      0 24px 70px -18px rgba(31, 98, 214, .65),
+      0 18px 50px -20px rgba(0, 0, 0, .9);
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    width: 280px;
+    height: 280px;
+    top: -150px;
+    right: -100px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(86, 152, 255, .42) 0%, rgba(86, 152, 255, 0) 68%);
+    pointer-events: none;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    width: 220px;
+    height: 220px;
+    bottom: -140px;
+    left: -80px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(46, 110, 230, .30) 0%, rgba(46, 110, 230, 0) 70%);
+    pointer-events: none;
+  }
+
+  .hero-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .titles { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .label { font-size: 15px; font-weight: 700; letter-spacing: -.01em; color: rgba(255, 255, 255, .92); }
+  .live {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, .68);
+    white-space: nowrap;
+  }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%; flex: none;
+    background: #5BE3B0; box-shadow: 0 0 8px rgba(91, 227, 176, .8);
+    animation: pulse 1.8s infinite;
+  }
+  .dot[data-state="wait"] { background: rgba(255, 255, 255, .55); box-shadow: none; }
+  .dot[data-state="stale"] { background: #FFC66D; box-shadow: 0 0 8px rgba(255, 198, 109, .7); }
+  .dot[data-state="err"] { background: #FF9A8A; box-shadow: 0 0 8px rgba(255, 154, 138, .7); }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  .sep { opacity: .5; }
+
+  .refresh {
+    appearance: none; border: 0; cursor: pointer; flex: none;
+    width: 42px; height: 42px; padding: 0;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .13);
+    color: #FFFFFF;
+    transition: transform 120ms ease-out, background 150ms ease-out;
+  }
+  .refresh:hover { background: rgba(255, 255, 255, .2); }
+  .refresh:active { transform: scale(.94); }
+  .refresh:disabled { opacity: .6; cursor: default; }
+  .refresh svg { display: block; }
+  .refresh.spin svg { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .amount {
+    margin-top: 20px;
+    display: flex; align-items: baseline; gap: 5px;
+    font-size: clamp(36px, 11.8vw, 50px);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -.025em;
+    white-space: nowrap;
+  }
+  .amount .unit { font-size: .46em; font-weight: 600; letter-spacing: 0; color: rgba(255, 255, 255, .7); }
+
+  .barwrap { margin-top: 18px; }
+  .barinfo {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+    font-size: 12.5px; color: rgba(255, 255, 255, .68);
+  }
+  .barinfo b { font-size: 13.5px; font-weight: 700; color: #FFFFFF; }
+  .track {
+    margin-top: 8px; height: 8px; border-radius: 999px;
+    background: rgba(255, 255, 255, .18);
+    overflow: hidden;
+  }
+  .fill {
+    height: 100%; width: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #FFFFFF, #BFD9FF);
+    box-shadow: 0 0 12px rgba(180, 214, 255, .7);
+    transform: scaleX(0); transform-origin: left center;
+    transition: transform .4s ease-out;
+  }
+
+  .summary {
+    margin-top: 16px; padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, .14);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .sub { font-size: 13.5px; font-weight: 600; line-height: 1.5; color: rgba(255, 255, 255, .86); }
+  .sub2 { font-size: 12.5px; font-weight: 500; color: rgba(255, 255, 255, .64); }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<main class="stage">
+  <section class="hero" aria-label="실시간 순부채">
+    <div class="hero-head">
+      <div class="titles">
+        <span class="label">실시간 순부채</span>
+        <span class="live">
+          <span class="dot" id="dot" data-state="wait"></span>
+          <span id="liveText">연결 중</span>
+          <span class="sep">·</span>
+          <span id="liveTime">--:--:--</span>
+        </span>
+      </div>
+      <button class="refresh" id="refreshBtn" type="button" aria-label="새로고침">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+          <polyline points="21 3 21 9 15 9"></polyline>
+        </svg>
+      </button>
+    </div>
+
+    <div class="amount"><span id="netVal">—</span><span class="unit">원</span></div>
+
+    <div class="barwrap">
+      <div class="barinfo">
+        <span>총부채 대비 보유 자산</span>
+        <b id="ratioPct">—</b>
+      </div>
+      <div class="track" id="ratioBar" role="progressbar" aria-label="총부채 대비 보유 자산 비율" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="fill" id="ratioFill"></div>
+      </div>
+    </div>
+
+    <div class="summary">
+      <div class="sub" id="sub1">불러오는 중…</div>
+      <div class="sub sub2" id="sub2"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  var BITGET_TICKERS = 'https://api.bitget.com/api/v2/mix/market/tickers?productType=USDT-FUTURES';
+  var UPBIT_TICKER = 'https://api.upbit.com/v1/ticker?markets=';
+
+  var snap = null;          // status.json 기준 스냅샷
+  var live = null;          // 실시간 계산 결과
+  var state = { fresh: false, tried: false, last: null };
+  var busy = false;
+  var lastStatusAt = 0;
+
+  function fmt(n) { return Math.round(Number(n) || 0).toLocaleString('ko-KR'); }
+  function won(n) { return fmt(n) + '원'; }
+  function kstTime(d) {
+    try {
+      return d.toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour12: false });
+    } catch (e) {
+      return d.toTimeString().slice(0, 8);
+    }
+  }
+
+  function jget(url) {
+    return fetch(url, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+
+  function loadStatus() {
+    return jget('./status.json?t=' + Date.now()).then(function (j) {
+      if (!j || typeof j !== 'object' || !j.bitget || !j.upbit) throw new Error('bad status.json');
+      snap = j;
+      return snap;
+    });
+  }
+
+  function compute(upPrices, bgMarks, usdt) {
+    var b = snap.bitget || {};
+    var pos = Array.isArray(b.positions) ? b.positions : [];
+
+    var upnl = 0;
+    pos.forEach(function (p) {
+      var mark = Number(bgMarks[p.symbol]) || 0;
+      if (!(mark > 0)) mark = Number(p.entry) || 0;
+      var sgn = p.side === 'short' ? -1 : 1;
+      upnl += (mark - (Number(p.entry) || 0)) * (Number(p.total) || 0) * sgn;
+    });
+
+    var base = Number(b.base_equity);
+    if (!isFinite(base)) {
+      var sumSaved = pos.reduce(function (a, p) { return a + (Number(p.unrealizedPL) || 0); }, 0);
+      base = (Number(b.equity) || 0) - sumSaved;
+    }
+    var equity = base + upnl;
+
+    var u = snap.upbit || {};
+    var coins = u.coins || {};
+    var upKrw = Number(u.krw) || 0;
+    Object.keys(coins).forEach(function (m) {
+      upKrw += (Number(coins[m]) || 0) * (Number(upPrices[m]) || 0);
+    });
+
+    var bgKrw = equity * usdt;
+    var total = Number(snap.total_debt) || 0;
+    var assets = bgKrw + upKrw;
+    var net = total - assets;
+    var ratio = total > 0 ? assets / total * 100 : 0;
+
+    live = {
+      total: total, assets: assets, net: net,
+      bgKrw: bgKrw, upKrw: upKrw, ratio: ratio,
+      equity: equity, usdt: usdt, upnl: upnl
+    };
+  }
+
+  function render() {
+    if (!live) return;
+    $('netVal').textContent = fmt(live.net);
+    $('sub1').textContent = '총부채 ' + won(live.total) + ' · 보유자산 ' + won(live.assets);
+    $('sub2').textContent = '비트겟 ' + won(live.bgKrw) + ' + 업비트 ' + won(live.upKrw);
+
+    $('ratioPct').textContent = live.ratio.toFixed(1) + '%';
+    var clamped = Math.max(0, Math.min(100, live.ratio));
+    $('ratioFill').style.transform = 'scaleX(' + (clamped / 100) + ')';
+    $('ratioBar').setAttribute('aria-valuenow', String(Math.round(clamped)));
+  }
+
+  function renderStatus() {
+    var dot = $('dot');
+    if (state.fresh) {
+      dot.dataset.state = 'ok';
+      $('liveText').textContent = '실시간';
+    } else if (state.tried) {
+      dot.dataset.state = state.last ? 'stale' : 'err';
+      $('liveText').textContent = state.last ? '일부 지연' : '연결 오류';
+    } else {
+      dot.dataset.state = 'wait';
+      $('liveText').textContent = '연결 중';
+    }
+    $('liveTime').textContent = state.last ? kstTime(state.last) : '--:--:--';
+  }
+
+  function tick() {
+    if (!snap) return Promise.reject(new Error('no snapshot'));
+    var coins = Object.keys((snap.upbit && snap.upbit.coins) || {});
+    var markets = ['KRW-USDT'].concat(coins).filter(function (m, i, a) { return a.indexOf(m) === i; });
+    var upUrl = UPBIT_TICKER + encodeURIComponent(markets.join(','));
+
+    return Promise.all([jget(upUrl), jget(BITGET_TICKERS)]).then(function (res) {
+      var up = res[0], bg = res[1];
+      if (!Array.isArray(up)) throw new Error('upbit response');
+      var rows = bg && bg.data;
+      if (!Array.isArray(rows)) throw new Error('bitget response');
+
+      var upPrices = {};
+      up.forEach(function (t) {
+        if (t && t.market && Number(t.trade_price) > 0) upPrices[t.market] = Number(t.trade_price);
+      });
+      var usdt = upPrices['KRW-USDT'] || Number(snap.usdt_krw) || 0;
+      if (!(usdt > 0)) throw new Error('exchange rate');
+
+      var bgMarks = {};
+      rows.forEach(function (t) {
+        if (!t || !t.symbol) return;
+        var mark = Number(t.markPrice) || Number(t.lastPr) || 0;
+        if (mark > 0) bgMarks[t.symbol] = mark;
+      });
+
+      compute(upPrices, bgMarks, usdt);
+      state.fresh = true;
+      state.tried = true;
+      state.last = new Date();
+      render();
+      renderStatus();
+    });
+  }
+
+  function setBusy(on) {
+    var btn = $('refreshBtn');
+    btn.disabled = on;
+    btn.classList.toggle('spin', on);
+  }
+
+  function run(forceStatus) {
+    if (busy) return Promise.resolve();
+    busy = true;
+    setBusy(true);
+
+    var needStatus = forceStatus || !snap || (Date.now() - lastStatusAt > 45000);
+    var p = needStatus
+      ? loadStatus().then(function () { lastStatusAt = Date.now(); })
+      : Promise.resolve();
+
+    return p.then(function () { return tick(); })
+      .catch(function () {
+        state.fresh = false;
+        state.tried = true;
+        renderStatus();
+      })
+      .then(function () {
+        busy = false;
+        setBusy(false);
+      });
+  }
+
+  $('refreshBtn').addEventListener('click', function () { run(true); });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) run(true);
+  });
+
+  renderStatus();
+  run(true);
+  setInterval(function () { if (!document.hidden) run(false); }, 5000);
+})();
+</script>
+</body>
+</html>
