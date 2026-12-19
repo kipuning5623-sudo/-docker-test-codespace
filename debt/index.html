@@ -204,6 +204,12 @@
 
   function fmt(n) { return Math.round(Number(n) || 0).toLocaleString('ko-KR'); }
   function won(n) { return fmt(n) + '원'; }
+  function fmtNet(n) {
+    var v = Math.round(Number(n) || 0);
+    if (v > 0) return '-' + fmt(v);
+    if (v < 0) return '+' + fmt(-v);
+    return '0';
+  }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function kstTime(d) {
     try {
@@ -275,7 +281,7 @@
 
   function render() {
     if (!live) return;
-    $('netVal').textContent = fmt(live.net);
+    $('netVal').textContent = fmtNet(live.net);
     $('sub1').textContent = '보유자산 ' + won(live.assets);
     $('sub2').textContent = '비트겟 선물 ' + won(live.bgKrw) + ' + 업비트 ' + won(live.upKrw);
 
