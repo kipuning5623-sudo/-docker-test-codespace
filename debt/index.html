@@ -196,7 +196,9 @@
 
   var snap = null;          // status.json 기준 스냅샷
   var live = null;          // 실시간 계산 결과
-  var state = { fresh: false, tried: false, last: null };
+  var upPrices = {};        // 업비트 실시간 가격 캐시 (market -> KRW)
+  var bgMarks = {};         // 비트겟 실시간 마크가격 캐시 (symbol -> USDT)
+  var state = { fresh: false, tried: false, last: null, failCount: 0 };
   var busy = false;
   var lastStatusAt = 0;
 
@@ -300,35 +302,69 @@
 
   function tick() {
     if (!snap) return Promise.reject(new Error('no snapshot'));
+    var b = snap.bitget || {};
+    var pos = Array.isArray(b.positions) ? b.positions : [];
     var coins = Object.keys((snap.upbit && snap.upbit.coins) || {});
     var markets = ['KRW-USDT'].concat(coins).filter(function (m, i, a) { return a.indexOf(m) === i; });
     var upUrl = UPBIT_TICKER + encodeURIComponent(markets.join(','));
+    var syms = pos.map(function (p) { return p.symbol; }).filter(Boolean);
 
-    return Promise.all([jget(upUrl), jget(BITGET_TICKERS)]).then(function (res) {
-      var up = res[0], bg = res[1];
+    var upPromise = jget(upUrl).then(function (up) {
       if (!Array.isArray(up)) throw new Error('upbit response');
-      var rows = bg && bg.data;
-      if (!Array.isArray(rows)) throw new Error('bitget response');
-
-      var upPrices = {};
       up.forEach(function (t) {
         if (t && t.market && Number(t.trade_price) > 0) upPrices[t.market] = Number(t.trade_price);
       });
-      var usdt = upPrices['KRW-USDT'] || Number(snap.usdt_krw) || 0;
-      if (!(usdt > 0)) throw new Error('exchange rate');
+      return true;
+    }).catch(function () { return false; });
 
-      var bgMarks = {};
+    var bgPromise = jget(BITGET_TICKERS).then(function (bg) {
+      var rows = bg && bg.data;
+      if (!Array.isArray(rows)) throw new Error('bitget response');
       rows.forEach(function (t) {
         if (!t || !t.symbol) return;
         var mark = Number(t.markPrice) || Number(t.lastPr) || 0;
         if (mark > 0) bgMarks[t.symbol] = mark;
       });
+      return true;
+    }).catch(function () {
+      // 목록 응답이 거부되면 보유 심볼만이라도 개별 조회
+      if (!syms.length) return false;
+      return Promise.all(syms.map(function (s) {
+        return jget('https://api.bitget.com/api/v2/mix/market/ticker?symbol=' + encodeURIComponent(s) + '&productType=USDT-FUTURES')
+          .then(function (j) {
+            var t = (j && j.data && j.data[0]) || null;
+            var mark = Number(t && (t.markPrice || t.lastPr)) || 0;
+            if (mark > 0) bgMarks[s] = mark;
+            return mark > 0;
+          }).catch(function () { return false; });
+      })).then(function (oks) { return oks.some(Boolean); });
+    });
 
-      compute(upPrices, bgMarks, usdt);
-      state.fresh = true;
+    return Promise.all([upPromise, bgPromise]).then(function (res) {
+      var upOk = res[0], bgOk = res[1];
+      var haveRate = Number(upPrices['KRW-USDT']) > 0;
+      var haveCoins = coins.every(function (m) { return Number(upPrices[m]) > 0; });
+      var haveMarks = pos.every(function (p) { return Number(bgMarks[p.symbol]) > 0; });
       state.tried = true;
-      state.last = new Date();
+
+      if (!haveRate || !haveCoins || !haveMarks) {
+        // 아직 필요한 시세가 모두 모이지 않음 — 이전 숫자를 유지하고 지연으로 표시
+        state.failCount++;
+        if (state.failCount >= 2) state.fresh = false;
+        renderStatus();
+        return;
+      }
+
+      compute(upPrices, bgMarks, Number(upPrices['KRW-USDT']));
       render();
+      if (upOk && bgOk) {
+        state.fresh = true;
+        state.failCount = 0;
+        state.last = new Date();
+      } else {
+        state.failCount++;
+        if (state.failCount >= 2) state.fresh = false;
+      }
       renderStatus();
     });
   }
@@ -351,8 +387,9 @@
 
     return p.then(function () { return tick(); })
       .catch(function () {
-        state.fresh = false;
         state.tried = true;
+        state.failCount++;
+        if (state.failCount >= 2) state.fresh = false;
         renderStatus();
       })
       .then(function () {
