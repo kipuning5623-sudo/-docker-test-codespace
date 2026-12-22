@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0C1F18">
+<title>🎄 12/24 이브 가족 나들이</title>
+<meta property="og:title" content="🎄 12/24 이브 가족 나들이">
+<meta property="og:description" content="12월 24일 시내 한 바퀴 돌고 저녁 먹고 영화 보자! 영화랑 저녁 메뉴 골라줘.">
+<style>
+/* 극장 매표소의 크리스마스 이브 불빛 — 짙은 소나무빛 밤, 금빛 전구 줄, 붉은 리본.
+   포스터가 주인공, 시간표는 매표권 스텁처럼 금빛 테두리, 고르면 그 자리의 전구가 켜진다. */
+  :root {
+    --ground: #0C1F18;
+    --ground-2: #122A21;
+    --card: #143026;
+    --card-2: #1A3A2E;
+    --line: rgba(245, 196, 81, .28);
+    --gold: #F5C451;
+    --gold-soft: #FFDD8A;
+    --red: #E0474C;
+    --text: #F4F1E8;
+    --quiet: #B7C9BE;
+    --faint: #8AA396;
+    --on-gold: #1C1606;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #07130F;
+      --ground-2: #0C1C16;
+      --card: #0F241D;
+      --card-2: #143026;
+      --line: rgba(245, 196, 81, .26);
+      --gold: #F2BF4A;
+      --gold-soft: #F7D488;
+      --red: #EA5A5F;
+      --text: #F1EEE4;
+      --quiet: #B2C4B9;
+      --faint: #849B8E;
+      --on-gold: #1A1405;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background:
+      radial-gradient(120% 60% at 50% -10%, rgba(245, 196, 81, .14), transparent 60%),
+      linear-gradient(180deg, var(--ground-2), var(--ground) 40%);
+    color: var(--text);
+    font-family: Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    line-height: 1.5;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    min-height: 100vh;
+    padding: 0 0 calc(112px + env(safe-area-inset-bottom));
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 16px; min-width: 0; }
+  .bulbs {
+    height: 18px;
+    background-image: radial-gradient(circle at 12px 15px, var(--gold) 0 4px, rgba(245,196,81,.25) 5px 8px, transparent 9px);
+    background-size: 28px 18px;
+    background-repeat: repeat-x;
+  }
+  header.marquee { text-align: center; padding: 18px 0 6px; }
+  .eyebrow { font-size: 13px; letter-spacing: .04em; color: var(--gold-soft); font-weight: 600; }
+  h1 {
+    font-family: Jua, "Apple SD Gothic Neo", Pretendard, sans-serif;
+    font-weight: 400;
+    font-size: clamp(26px, 7vw, 38px);
+    line-height: 1.25;
+    margin: 8px 0 10px;
+    text-shadow: 0 0 22px rgba(245, 196, 81, .35);
+  }
+  .intro {
+    margin: 0 auto;
+    max-width: 32em;
+    font-size: 15px;
+    color: var(--quiet);
+    background: rgba(245, 196, 81, .08);
+    border: 1px dashed var(--line);
+    border-radius: 14px;
+    padding: 12px 14px;
+  }
+  h2 {
+    font-family: Jua, "Apple SD Gothic Neo", Pretendard, sans-serif;
+    font-weight: 400;
+    font-size: 21px;
+    margin: 0 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .num {
+    display: inline-grid; place-items: center;
+    width: 30px; height: 30px; border-radius: 50%;
+    background: var(--red); color: #fff;
+    font-family: Pretendard, sans-serif; font-size: 15px; font-weight: 800; flex: none;
+  }
+  section.block { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--line); }
+
+  .summary {
+    margin-top: 18px;
+    background: var(--card);
+    border: 1.5px solid var(--gold);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: 0 0 0 4px rgba(245,196,81,.08), 0 12px 30px rgba(0,0,0,.35);
+  }
+  .summary h2 { margin-bottom: 10px; font-size: 19px; }
+  .sum-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .sum-item { background: var(--ground-2); border-radius: 12px; padding: 10px 10px 12px; min-width: 0; }
+  .sum-item span { display: block; font-size: 12px; color: var(--faint); margin-bottom: 3px; }
+  .sum-item strong { display: block; font-size: 15px; font-weight: 700; line-height: 1.35; }
+  .sum-item.picked strong { color: var(--gold-soft); }
+  .sum-note { grid-column: 1 / -1; }
+
+  .movies { display: flex; flex-direction: column; gap: 14px; }
+  .movie {
+    background: var(--card); border-radius: 18px;
+    border: 1.5px solid rgba(255,255,255,.07);
+    padding: 14px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .movie.selected { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(245,196,81,.12); }
+  .movie-head { display: flex; gap: 12px; }
+  .poster-btn {
+    padding: 0; border: 0; background: none; cursor: pointer;
+    width: 104px; flex: none; border-radius: 12px; overflow: hidden;
+    position: relative; min-height: 44px;
+    box-shadow: 0 6px 16px rgba(0,0,0,.45);
+  }
+  .poster-btn img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; }
+  .poster-btn .lit {
+    position: absolute; inset: auto 0 0 0; padding: 5px 6px;
+    font-size: 12px; font-weight: 800;
+    background: linear-gradient(transparent, rgba(0,0,0,.85));
+    color: var(--gold-soft); opacity: 0; text-align: center;
+  }
+  .movie.selected .poster-btn .lit { opacity: 1; }
+  .movie-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .movie-title-btn { all: unset; cursor: pointer; display: block; min-height: 44px; }
+  .movie-title-btn:focus-visible, .poster-btn:focus-visible, .chip:focus-visible, .dinner-btn:focus-visible, .go:focus-visible, .map-link:focus-visible {
+    outline: 3px solid var(--gold-soft); outline-offset: 2px;
+  }
+  .movie-title { font-family: Jua, "Apple SD Gothic Neo", Pretendard, sans-serif; font-size: 20px; line-height: 1.25; }
+  .movie.selected .movie-title { color: var(--gold-soft); }
+  .movie-meta { font-size: 13px; color: var(--quiet); margin-top: 3px; }
+  .badge {
+    display: inline-block; font-size: 12px; font-weight: 700;
+    color: var(--on-gold); background: var(--gold);
+    border-radius: 6px; padding: 2px 7px; margin-top: 6px; align-self: flex-start;
+  }
+  .times-label { font-size: 12.5px; color: var(--faint); margin: 12px 0 6px; }
+  .times { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    min-height: 44px; min-width: 72px; padding: 0 14px;
+    border-radius: 12px; border: 1.5px dashed var(--line);
+    background: var(--ground-2); color: var(--text);
+    font-family: inherit; font-size: 16px; font-weight: 700;
+    font-variant-numeric: tabular-nums; cursor: pointer;
+    transition: background .12s, border-color .12s, color .12s, transform .08s;
+  }
+  .chip:active { transform: scale(.96); }
+  .chip.on {
+    background: var(--gold); border-style: solid; border-color: var(--gold);
+    color: var(--on-gold); box-shadow: 0 0 16px rgba(245,196,81,.45);
+  }
+
+  .dinners { display: flex; flex-direction: column; gap: 10px; }
+  .dinner {
+    background: var(--card); border: 1.5px solid rgba(255,255,255,.07);
+    border-radius: 16px; display: flex; flex-direction: column;
+  }
+  .dinner.selected { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(245,196,81,.12); }
+  .dinner-btn {
+    all: unset; cursor: pointer; display: flex; align-items: center; gap: 12px;
+    width: 100%; padding: 14px; min-height: 44px; box-sizing: border-box;
+    border-radius: 16px 16px 0 0;
+  }
+  .dinner-emoji { font-size: 26px; width: 34px; text-align: center; flex: none; }
+  .dinner-text { flex: 1; min-width: 0; }
+  .dinner-cat { font-size: 12.5px; color: var(--faint); }
+  .dinner-name { font-family: Jua, "Apple SD Gothic Neo", Pretendard, sans-serif; font-size: 19px; line-height: 1.3; }
+  .dinner.selected .dinner-name { color: var(--gold-soft); }
+  .dinner-detail { font-size: 13.5px; color: var(--quiet); padding: 0 14px 12px 60px; }
+  .dinner-check {
+    flex: none; width: 26px; height: 26px; border-radius: 50%;
+    border: 2px solid var(--line); display: grid; place-items: center;
+    color: transparent; font-size: 15px; font-weight: 900;
+  }
+  .dinner.selected .dinner-check { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
+  .dinner-links { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 12px; }
+  .map-link {
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 44px; padding: 0 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--ground-2);
+    color: var(--gold-soft); text-decoration: none; font-size: 14px; font-weight: 600;
+  }
+  .map-link .name { color: var(--text); font-weight: 700; }
+
+  textarea#note {
+    width: 100%; min-height: 88px; padding: 12px 14px;
+    border-radius: 14px; border: 1.5px solid var(--line);
+    background: var(--card); color: var(--text);
+    font-family: inherit; font-size: 16px; line-height: 1.5; resize: vertical;
+  }
+  textarea#note::placeholder { color: var(--faint); }
+  textarea#note:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(245,196,81,.18); }
+
+  .theater-row { margin: 24px 0 6px; display: flex; justify-content: center; }
+  .theater-link {
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 44px; padding: 0 14px;
+    color: var(--gold-soft); text-decoration: underline; text-underline-offset: 3px;
+    font-size: 14.5px; font-weight: 600;
+  }
+
+  .cta {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(12,31,24,0), rgba(7,19,15,.94) 38%);
+    z-index: 10;
+  }
+  .go-btn {
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; max-width: 720px; margin: 0 auto;
+    min-height: 56px; padding: 10px 16px;
+    border: 0; border-radius: 16px;
+    background: linear-gradient(180deg, #F8CE68, #E9AF2F);
+    color: var(--on-gold);
+    font-family: Jua, "Apple SD Gothic Neo", Pretendard, sans-serif;
+    font-size: 19px; text-align: center; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(245,196,81,.35), inset 0 1px 0 rgba(255,255,255,.5);
+    transition: transform .08s;
+  }
+  .go-btn:active { transform: scale(.98); }
+  .toast {
+    position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 12px);
+    background: #FFF7E0; color: #1C1606;
+    font-size: 14.5px; font-weight: 700;
+    padding: 10px 16px; border-radius: 999px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.4);
+    opacity: 0; pointer-events: none;
+    transition: opacity .2s, transform .2s;
+    z-index: 20; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (min-width: 720px) {
+    .movies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+    .movie { display: flex; flex-direction: column; }
+    .movie-head { flex-direction: column; }
+    .poster-btn { width: 100%; }
+    .movie-title-btn { min-height: 0; margin-top: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="bulbs" aria-hidden="true"></div>
+<main class="wrap">
+  <header class="marquee">
+    <div class="eyebrow">12월 24일 목요일 저녁 · 메가박스 대전중앙로</div>
+    <h1>🎄 12/24 이브 가족 나들이</h1>
+    <p class="intro">12월 24일 시내 한 바퀴 돌고 저녁 먹고 영화 보자! 영화랑 저녁 메뉴 골라주면 토란이가 메가박스 3명 예매까지 바로 해준대요.</p>
+  </header>
+
+  <section class="summary" aria-live="polite">
+    <h2>✨ 우리 가족 최종 선택</h2>
+    <div class="sum-grid">
+      <div class="sum-item" id="sumMovieBox"><span>영화</span><strong id="sumMovie">아직 안 골랐어요</strong></div>
+      <div class="sum-item" id="sumTimeBox"><span>시간</span><strong id="sumTime">—</strong></div>
+      <div class="sum-item" id="sumDinnerBox"><span>저녁</span><strong id="sumDinner">—</strong></div>
+      <div class="sum-item sum-note"><span>메모</span><strong id="sumNote">—</strong></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2><span class="num">1</span> 영화 고르기</h2>
+    <div class="movies" id="movies"></div>
+  </section>
+
+  <section class="block">
+    <h2><span class="num">2</span> 저녁 메뉴 고르기</h2>
+    <div class="dinners" id="dinners"></div>
+  </section>
+
+  <section class="block">
+    <h2><span class="num">3</span> 남기고 싶은 말</h2>
+    <textarea id="note" placeholder="예: 영화 끝나고 카페 들렀다 가자, 주차는 어디에…" maxlength="300"></textarea>
+  </section>
+
+  <div class="theater-row">
+    <a class="theater-link" href="http://place.map.kakao.com/1828122047" target="_blank" rel="noopener">📍 메가박스 대전중앙로 위치 보기</a>
+  </div>
+</main>
+
+<footer class="cta">
+  <button type="button" class="go-btn" id="copyBtn">📋 선택한 내용 카톡방에 복사하기</button>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  var MOVIES = [
+    { id: 'avengers', title: '어벤져스: 둠스데이', poster: 'movie_avengers_doomsday.jpg',
+      meta: '12세 · 149분 · 예매율 1위', badge: '예매율 1위',
+      times: ['19:20','19:55','20:30','21:05','21:40','22:15'] },
+    { id: 'love', title: '러브 액츄얼리', poster: 'movie_love_actually.jpg',
+      meta: '15세 · 12/23 재개봉 · 크리스마스 로맨스', badge: '재개봉',
+      times: ['21:10'] },
+    { id: 'dune', title: '듄: 파트 3', poster: 'movie_dune_part3.jpg',
+      meta: '12세 · 150분 · 에그지수 96%', badge: '에그지수 96%',
+      times: ['19:20','22:15'] }
+  ];
+  var DINNERS = [
+    { id: 'plate', emoji: '🍝', cat: '양식 · 파스타·스테이크', name: '플레이트 선화동',
+      detail: '평점 4.9 · 21:30까지 · 메가박스 대전중앙로 도보 2~5분',
+      links: [{ label: '플레이트 선화동', href: 'https://maps.google.com/?cid=15332275159006781460&g_mp=Cidnb29nbGUubWFwcy5wbGFjZXMudjEuUGxhY2VzLlNlYXJjaFRleHQQAhgEIAA' }] },
+    { id: 'katsu', emoji: '🍱', cat: '돈까스 · 가볍게', name: '별리달리돈까스 은행점',
+      detail: '평점 5.0 · 20:30까지 · 메가박스 대전중앙로 도보 2~5분',
+      links: [{ label: '별리달리돈까스 은행점', href: 'https://maps.google.com/?cid=4448839510410499322&g_mp=Cidnb29nbGUubWFwcy5wbGFjZXMudjEuUGxhY2VzLlNlYXJjaFRleHQQAhgEIAA' }] },
+    { id: 'meat', emoji: '🥩', cat: '고기 · 삼겹살·든든하게', name: '화랑고기 대전은행점 · 후발대 대흥점',
+      detail: '삼겹살로 든든하게 · 도보 2~5분 · 지점 두 곳 중 골라서',
+      links: [
+        { label: '화랑고기 대전은행점', href: 'http://place.map.kakao.com/1346213697' },
+        { label: '후발대 대흥점', href: 'https://maps.google.com/?cid=1268658044404081135&g_mp=Cidnb29nbGUubWFwcy5wbGFjZXMudjEuUGxhY2VzLlNlYXJjaFRleHQQAhgEIAA' }
+      ] },
+    { id: 'sushi', emoji: '🍣', cat: '일식 · 깔끔한 정식', name: '사쿠사쿠 대흥점',
+      detail: '평점 4.6 · 21:00까지 · 메가박스 대전중앙로 도보 2~5분',
+      links: [{ label: '사쿠사쿠 대흥점', href: 'https://maps.google.com/?cid=14877363350249207576&g_mp=Cidnb29nbGUubWFwcy5wbGFjZXMudjEuUGxhY2VzLlNlYXJjaFRleHQQAhgEIAA' }] }
+  ];
+
+  var K = { movie: 'eve.movie', time: 'eve.time', dinner: 'eve.dinner', note: 'eve.note' };
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function movieById(id) { for (var i = 0; i < MOVIES.length; i++) if (MOVIES[i].id === id) return MOVIES[i]; return null; }
+  function dinnerById(id) { for (var i = 0; i < DINNERS.length; i++) if (DINNERS[i].id === id) return DINNERS[i]; return null; }
+
+  var moviesEl = document.getElementById('movies');
+  MOVIES.forEach(function (m) {
+    var card = document.createElement('article');
+    card.className = 'movie'; card.dataset.movie = m.id;
+    var head = document.createElement('div'); head.className = 'movie-head';
+    var pbtn = document.createElement('button');
+    pbtn.type = 'button'; pbtn.className = 'poster-btn';
+    pbtn.setAttribute('aria-label', m.title + ' 고르기');
+    pbtn.innerHTML = '<img src="' + m.poster + '" alt="' + m.title + ' 포스터" loading="lazy"><span class="lit">✓ 이 영화</span>';
+    pbtn.addEventListener('click', function () { pickMovie(m.id); });
+    var info = document.createElement('div'); info.className = 'movie-info';
+    var tbtn = document.createElement('button');
+    tbtn.type = 'button'; tbtn.className = 'movie-title-btn';
+    tbtn.innerHTML = '<span class="movie-title">' + m.title + '</span>';
+    tbtn.addEventListener('click', function () { pickMovie(m.id); });
+    var meta = document.createElement('div'); meta.className = 'movie-meta'; meta.textContent = m.meta;
+    info.appendChild(tbtn); info.appendChild(meta);
+    if (m.badge) { var b = document.createElement('span'); b.className = 'badge'; b.textContent = m.badge; info.appendChild(b); }
+    head.appendChild(pbtn); head.appendChild(info); card.appendChild(head);
+    var tl = document.createElement('div'); tl.className = 'times-label'; tl.textContent = '12/24(목) 저녁 시간 — 누르면 영화+시간 선택';
+    card.appendChild(tl);
+    var times = document.createElement('div'); times.className = 'times';
+    m.times.forEach(function (t) {
+      var c = document.createElement('button');
+      c.type = 'button'; c.className = 'chip'; c.dataset.time = t; c.dataset.movie = m.id;
+      c.textContent = t; c.setAttribute('aria-pressed', 'false');
+      c.addEventListener('click', function () { pickMovie(m.id); pickTime(t); });
+      times.appendChild(c);
+    });
+    card.appendChild(times);
+    moviesEl.appendChild(card);
+  });
+
+  var dinnersEl = document.getElementById('dinners');
+  DINNERS.forEach(function (d) {
+    var card = document.createElement('article');
+    card.className = 'dinner'; card.dataset.dinner = d.id;
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'dinner-btn';
+    btn.setAttribute('aria-label', d.name + ' 고르기');
+    btn.innerHTML = '<span class="dinner-emoji">' + d.emoji + '</span><span class="dinner-text"><span class="dinner-cat">' + d.cat + '</span><br><span class="dinner-name">' + d.name + '</span></span><span class="dinner-check">✓</span>';
+    btn.addEventListener('click', function () { pickDinner(d.id); });
+    card.appendChild(btn);
+    var det = document.createElement('div'); det.className = 'dinner-detail'; det.textContent = d.detail;
+    card.appendChild(det);
+    var links = document.createElement('div'); links.className = 'dinner-links';
+    d.links.forEach(function (l) {
+      var a = document.createElement('a');
+      a.className = 'map-link'; a.href = l.href; a.target = '_blank'; a.rel = 'noopener';
+      a.innerHTML = '📍 <span class="name">' + l.label + '</span> 지도';
+      links.appendChild(a);
+    });
+    card.appendChild(links);
+    dinnersEl.appendChild(card);
+  });
+
+  var noteEl = document.getElementById('note');
+  noteEl.addEventListener('input', function () { set(K.note, noteEl.value); syncSummary(); });
+
+  function pickMovie(id) {
+    set(K.movie, id);
+    var m = movieById(id), t = get(K.time);
+    if (t && m && m.times.indexOf(t) === -1) del(K.time);
+    sync();
+  }
+  function pickTime(t) { set(K.time, t); sync(); }
+  function pickDinner(id) { set(K.dinner, id); sync(); }
+
+  function syncSummary() {
+    var n = get(K.note) || '';
+    document.getElementById('sumNote').textContent = n.trim() ? n.trim() : '—';
+  }
+
+  function sync() {
+    var mv = get(K.movie), tm = get(K.time), dn = get(K.dinner);
+    var m = movieById(mv);
+    var tOk = !!(tm && m && m.times.indexOf(tm) !== -1);
+    Array.prototype.forEach.call(moviesEl.children, function (card) {
+      card.classList.toggle('selected', card.dataset.movie === mv);
+    });
+    Array.prototype.forEach.call(moviesEl.querySelectorAll('.chip'), function (c) {
+      var on = (c.dataset.time === tm && c.dataset.movie === mv);
+      c.classList.toggle('on', on);
+      c.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    Array.prototype.forEach.call(dinnersEl.children, function (card) {
+      card.classList.toggle('selected', card.dataset.dinner === dn);
+    });
+    document.getElementById('sumMovie').textContent = m ? m.title : '아직 안 골랐어요';
+    document.getElementById('sumTime').textContent = tOk ? tm + ' (' + m.title + ')' : '—';
+    var d = dinnerById(dn);
+    document.getElementById('sumDinner').textContent = d ? d.cat.split(' · ')[0] + ' · ' + d.name : '—';
+    document.getElementById('sumMovieBox').classList.toggle('picked', !!m);
+    document.getElementById('sumTimeBox').classList.toggle('picked', tOk);
+    document.getElementById('sumDinnerBox').classList.toggle('picked', !!d);
+    if (document.activeElement !== noteEl) noteEl.value = get(K.note) || '';
+    syncSummary();
+  }
+
+  function buildSummary() {
+    var mv = get(K.movie), tm = get(K.time), dn = get(K.dinner), note = (get(K.note) || '').trim();
+    var m = movieById(mv), d = dinnerById(dn);
+    var tOk = !!(tm && m && m.times.indexOf(tm) !== -1);
+    var lines = ['🎄 12/24 가족 나들이 선택!'];
+    lines.push('🎬 영화: ' + (m ? m.title : '(아직 안 고름)'));
+    lines.push('🕗 시간: ' + (tOk ? '12/24(목) ' + tm : '(아직 안 고름)'));
+    lines.push('🍽 저녁: ' + (d ? d.cat.split(' · ')[0] + ' · ' + d.name : '(아직 안 고름)'));
+    if (note) lines.push('📝 메모: ' + note);
+    lines.push('📍 메가박스 대전중앙로 · 3명');
+    return lines.join('\n');
+  }
+
+  var toastEl = document.getElementById('toast');
+  var toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2600);
+  }
+
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  document.getElementById('copyBtn').addEventListener('click', function () {
+    var text = buildSummary();
+    var done = function () { showToast('복사했어요! 카톡방에 붙여넣기 하세요 🎄'); };
+    var fail = function () {
+      if (fallbackCopy(text)) { done(); }
+      else { showToast('복사가 막혔어요. 길게 눌러 직접 복사해 주세요'); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fail);
+    } else {
+      fail();
+    }
+  });
+
+  window.addEventListener('storage', sync);
+  sync();
+})();
+</script>
+</body>
+</html>
