@@ -1,9 +1,9 @@
 {
- "ts": 1798198949,
- "usdt_krw": 1348.0,
- "equity": 8208.63187837,
+ "ts": 1798199383,
+ "usdt_krw": 1347.0,
+ "equity": 8219.91835837,
  "available": 6721.65912251,
- "price": 50287.0,
+ "price": 50242.0,
  "position": {
   "side": "short",
   "size": 0.3034,
@@ -12,7 +12,10 @@
   "margin": 1746.929747821407,
   "leverage": 10.0
  },
- "closing": null,
+ "closing": {
+  "price": 49052.0,
+  "size": 0.1517
+ },
  "positions": [
   {
    "symbol": "BTCUSDT",
@@ -23,8 +26,8 @@
    "liquidationPrice": 55028.4483365396,
    "marginSize": 1746.929747821407,
    "leverage": 10.0,
-   "closingPrice": null,
-   "closingSize": null
+   "closingPrice": 49052.0,
+   "closingSize": 0.1517
   }
  ]
 }
