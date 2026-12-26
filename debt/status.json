@@ -1,19 +1,19 @@
 {
- "ts": 1798301499,
+ "ts": 1798320767,
  "total_debt": 87300000,
- "usdt_krw": 1350.0,
+ "usdt_krw": 1351.0,
  "bitget": {
-  "equity": 8223.4576987,
-  "available": 5231.14637443,
-  "unrealizedPL": -41.43304,
-  "base_equity": 8264.8907387,
+  "equity": 8069.61230364,
+  "available": 4860.69442137,
+  "unrealizedPL": -194.53901,
+  "base_equity": 8264.15131364,
   "positions": [
    {
     "symbol": "BTCUSDT",
     "side": "long",
-    "total": 0.6137,
-    "entry": 49420.61350823,
-    "unrealizedPL": -41.43304
+    "total": 0.6889,
+    "entry": 49392.59078241,
+    "unrealizedPL": -194.53901
    }
   ]
  },
