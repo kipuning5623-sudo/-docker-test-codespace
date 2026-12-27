@@ -1,54 +1,30 @@
 {
- "ts": 1798405556,
- "usdt_krw": 1347.0,
- "equity": 7843.54044417,
- "available": 4060.64291021,
- "price": 49735.9,
+ "ts": 1798405914,
+ "usdt_krw": 1346.0,
+ "equity": 7872.12174172,
+ "available": 7129.59213372,
+ "price": 49803.7,
  "position": {
-  "side": "long",
-  "size": 0.3009,
-  "entry": 49237.9,
-  "liq": 44442.74102447097,
-  "margin": 1481.64451598205,
+  "side": "short",
+  "size": 0.1492,
+  "entry": 49799.4,
+  "liq": 54620.939276099314,
+  "margin": 743.007048,
   "leverage": 10.0
  },
  "closing": null,
  "positions": [
   {
    "symbol": "BTCUSDT",
-   "side": "long",
-   "holdSide": "long",
-   "total": 0.3009,
-   "openPriceAvg": 49237.9,
-   "liquidationPrice": 44442.74102447097,
-   "marginSize": 1481.64451598205,
+   "side": "short",
+   "holdSide": "short",
+   "total": 0.1492,
+   "openPriceAvg": 49799.4,
+   "liquidationPrice": 54620.939276099314,
+   "marginSize": 743.007048,
    "leverage": 10.0,
    "closingPrice": null,
    "closingSize": null
-  },
-  {
-   "symbol": "ETHUSDT",
-   "side": "long",
-   "holdSide": "long",
-   "total": 6.97,
-   "openPriceAvg": 1595.847130559545,
-   "liquidationPrice": 1442.587423306138,
-   "marginSize": 1112.4614306542,
-   "leverage": 10.0,
-   "closingPrice": 1597.2,
-   "closingSize": 6.97
-  },
-  {
-   "symbol": "SOLUSDT",
-   "side": "long",
-   "holdSide": "long",
-   "total": 183.8,
-   "openPriceAvg": 60.501101196958,
-   "liquidationPrice": 54.747905242573,
-   "marginSize": 1111.7758073274,
-   "leverage": 10.0,
-   "closingPrice": 60.55,
-   "closingSize": 183.8
   }
  ]
 }
