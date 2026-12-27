@@ -1,9 +1,9 @@
 {
- "ts": 1798387363,
+ "ts": 1798405556,
  "usdt_krw": 1347.0,
- "equity": 8046.92380417,
+ "equity": 7843.54044417,
  "available": 4060.64291021,
- "price": 49937.5,
+ "price": 49735.9,
  "position": {
   "side": "long",
   "size": 0.3009,
@@ -35,8 +35,8 @@
    "liquidationPrice": 1442.587423306138,
    "marginSize": 1112.4614306542,
    "leverage": 10.0,
-   "closingPrice": null,
-   "closingSize": null
+   "closingPrice": 1597.2,
+   "closingSize": 6.97
   },
   {
    "symbol": "SOLUSDT",
@@ -47,8 +47,8 @@
    "liquidationPrice": 54.747905242573,
    "marginSize": 1111.7758073274,
    "leverage": 10.0,
-   "closingPrice": null,
-   "closingSize": null
+   "closingPrice": 60.55,
+   "closingSize": 183.8
   }
  ]
 }
