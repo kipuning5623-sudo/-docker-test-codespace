@@ -1,9 +1,9 @@
 {
- "ts": 1798372890,
+ "ts": 1798372955,
  "usdt_krw": 1348.0,
- "equity": 7999.44017183,
- "available": 5549.49759217,
- "price": 49995.3,
+ "equity": 7995.03822783,
+ "available": 4805.17616817,
+ "price": 49977.5,
  "position": {
   "side": "long",
   "size": 0.3009,
@@ -22,6 +22,18 @@
    "openPriceAvg": 49237.9,
    "liquidationPrice": 44443.491943636545,
    "marginSize": 1481.4192196647,
+   "leverage": 10.0,
+   "closingPrice": null,
+   "closingSize": null
+  },
+  {
+   "symbol": "ETHUSDT",
+   "side": "long",
+   "holdSide": "long",
+   "total": 4.64,
+   "openPriceAvg": 1597.75,
+   "liquidationPrice": 1444.330052229812,
+   "marginSize": 741.356,
    "leverage": 10.0,
    "closingPrice": null,
    "closingSize": null
