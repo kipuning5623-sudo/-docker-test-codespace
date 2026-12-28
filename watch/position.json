@@ -1,9 +1,9 @@
 {
- "ts": 1798491471,
- "usdt_krw": 1348.0,
- "equity": 8118.28952239,
- "available": 4982.26073551,
- "price": 48611.5,
+ "ts": 1798493731,
+ "usdt_krw": 1349.0,
+ "equity": 8234.42945659,
+ "available": 4758.79397971,
+ "price": 48795.7,
  "position": {
   "side": "long",
   "size": 0.6149,
@@ -22,6 +22,18 @@
    "openPriceAvg": 48347.874394715844,
    "liquidationPrice": 43637.987084188404,
    "marginSize": 2973.925402191718,
+   "leverage": 10.0,
+   "closingPrice": null,
+   "closingSize": null
+  },
+  {
+   "symbol": "ZECUSDT",
+   "side": "long",
+   "holdSide": "long",
+   "total": 2.755,
+   "openPriceAvg": 807.9,
+   "liquidationPrice": 734.751414713016,
+   "marginSize": 222.57645,
    "leverage": 10.0,
    "closingPrice": null,
    "closingSize": null
