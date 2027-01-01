@@ -1,15 +1,15 @@
 {
- "ts": 1798734749,
- "usdt_krw": 1347.0,
- "equity": 8910.26062361,
+ "ts": 1798761752,
+ "usdt_krw": 1351.0,
+ "equity": 8996.67650022,
  "available": 3357.52289271,
- "price": 49365.4,
+ "price": 49375.8,
  "position": {
   "side": "long",
   "size": 0.691,
   "entry": 48346.953096960926,
-  "liq": 43655.14314102289,
-  "margin": 3329.52122089348,
+  "liq": 43654.301571972646,
+  "margin": 3330.10105868698,
   "leverage": 10.0
  },
  "closing": null,
@@ -20,8 +20,8 @@
    "holdSide": "long",
    "total": 0.691,
    "openPriceAvg": 48346.953096960926,
-   "liquidationPrice": 43655.14314102289,
-   "marginSize": 3329.52122089348,
+   "liquidationPrice": 43654.301571972646,
+   "marginSize": 3330.10105868698,
    "leverage": 10.0,
    "closingPrice": null,
    "closingSize": null
@@ -32,8 +32,8 @@
    "holdSide": "long",
    "total": 9.36,
    "openPriceAvg": 1588.0,
-   "liquidationPrice": 1435.516271595019,
-   "marginSize": 1486.368,
+   "liquidationPrice": 1435.577294495782,
+   "marginSize": 1485.799338816,
    "leverage": 10.0,
    "closingPrice": null,
    "closingSize": null
